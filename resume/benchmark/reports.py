@@ -97,7 +97,7 @@ def build_report(metadata, runs, negatives):
             key = row[dimension] if dimension in ('format', 'partition') else row['metadata'][dimension]
             values[key].append(row)
         strata[dimension] = {key: aggregate(value) for key, value in sorted(values.items())}
-    return {
+    report = {
         'metadata': metadata, 'counts': {
             'cases': len({row['case_id'] for row in runs}), 'case_variants': len(runs),
             'development': len({row['case_id'] for row in runs if row['partition'] == 'development'}),
@@ -108,6 +108,11 @@ def build_report(metadata, runs, negatives):
         'runs': runs, 'negative_controls': negatives, 'failures': failures, 'top_failures': top,
         'recommendations': recommendations, 'limitations': LIMITATIONS,
     }
+    if 'diagnostics_version' in metadata:
+        from .diagnostics import summarize
+        report['diagnostics'] = {name: summarize([row for row in runs if row['format'] == name])
+                                 for name in strata['format']}
+    return report
 
 
 def _percent(value):
@@ -130,6 +135,21 @@ def _accuracy_table(summary):
                     f"{_percent(micro['precision'])} | {_percent(micro['recall'])} | "
                     f"{_percent(micro['f1'])} | {_percent(macro['value'])} ({macro['count']}) |")
     return rows
+
+
+def _diagnostic_tables(diagnostics, strata):
+    lines = ['## Evidence-aware record matching', '',
+             '| Input | Category | Original F1 | Evidence-aware F1 | Exact | Partial | Ambiguous gold/predicted | Unmatched gold/predicted |',
+             '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |']
+    for name, block in diagnostics.items():
+        for category, result in block['evidence_aware_record_matching'].items():
+            original = strata['format'][name]['metrics'][category]['micro']['f1']
+            counts = result['counts']
+            lines.append(f"| {name} | {category} | {_percent(original)} | {_percent(result['metrics']['f1'])} | "
+                         f"{counts.get('exact', 0)} | {counts.get('partial', 0)} | "
+                         f"{counts.get('ambiguous_expected', 0)}/{counts.get('ambiguous_predicted', 0)} | "
+                         f"{counts.get('unmatched_expected', 0)}/{counts.get('unmatched_predicted', 0)} |")
+    return [*lines, '']
 
 
 def markdown(report):
@@ -164,6 +184,8 @@ def markdown(report):
                          f"{values.get('missing', 0)} | {values.get('incorrect', 0)} | "
                          f"{values.get('unexpected', 0)} | {values.get('grouping', 0)} |")
         lines.append('')
+    if report.get('diagnostics'):
+        lines.extend(_diagnostic_tables(report['diagnostics'], report['strata']))
     if report['documents']:
         lines.extend(['## Document parsing', '',
                       '| Format | Accepted | Text success | Exact text | Token recall | Ordered token recall | Negative controls | Median ms |',

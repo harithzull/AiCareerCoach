@@ -23,11 +23,12 @@ class Command(BaseCommand):
         parser.add_argument('--output-dir', type=Path)
         parser.add_argument('--verbose-diagnostics', action='store_true')
         parser.add_argument('--validate-only', action='store_true')
+        parser.add_argument('--legacy-only', action='store_true')
 
     def handle(self, *args, **options):
         command = [sys.executable, '-B', '-m', 'resume.benchmark.worker']
         for name, flag in (('all', '--all'), ('validate_only', '--validate-only'),
-                           ('verbose_diagnostics', '--verbose-diagnostics')):
+                           ('verbose_diagnostics', '--verbose-diagnostics'), ('legacy_only', '--legacy-only')):
             if options[name]:
                 command.append(flag)
         for name, flag in (('partition', '--partition'), ('output_dir', '--output-dir')):

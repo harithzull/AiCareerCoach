@@ -36,7 +36,7 @@ def _git(root, *args):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def _run_case(case, format_name, extractor):
+def _run_case(case, format_name, extractor, *, diagnostics=False):
     from hashlib import sha256
 
     from resume.intelligence.pipeline import AnalysisUnavailable, UnsupportedText
@@ -97,6 +97,9 @@ def _run_case(case, format_name, extractor):
     row['notices'] = list(extracted.notices)
     row['failures'].extend(summary.pop('failures'))
     row['score'] = summary
+    if diagnostics:
+        from .diagnostics import diagnose
+        row['diagnostics'] = diagnose(case, actual, extracted)
     return row
 
 
@@ -125,9 +128,10 @@ def _negative_runs(formats):
     return rows
 
 
-def semantic_hash(runs, negatives):
+def semantic_hash(runs, negatives, *, extended=False):
+    omitted = {'timing_ms'} if extended else {'timing_ms', 'diagnostics'}
     return digest({
-        'runs': [{key: value for key, value in row.items() if key != 'timing_ms'} for row in runs],
+        'runs': [{key: value for key, value in row.items() if key not in omitted} for row in runs],
         'negative': [{key: value for key, value in row.items() if key != 'timing_ms'} for row in negatives],
     })
 
@@ -149,7 +153,7 @@ def execute(args):
         return
     partition, selected, formats = _select(cases, args)
     extractor = DeterministicExtractor()
-    runs = [_run_case(case, name, extractor) for name in formats for case in selected
+    runs = [_run_case(case, name, extractor, diagnostics=not args.legacy_only) for name in formats for case in selected
             if name in case['metadata']['formats']]
     if not runs:
         raise ValueError('No document or text variants match this selection.')
@@ -165,6 +169,10 @@ def execute(args):
         'catalog': catalog, 'partitions': manifest['partitions'],
         'semantic_sha256': semantic_hash(runs, negatives),
     }
+    if not args.legacy_only:
+        from .diagnostics import VERSION as DIAGNOSTICS_VERSION
+        metadata.update(report_schema_version=2, diagnostics_version=DIAGNOSTICS_VERSION,
+                        extended_semantic_sha256=semantic_hash(runs, negatives, extended=True))
     report = build_report(metadata, runs, negatives)
     suffix = partition + '-' + '-'.join(formats)
     output = args.output_dir or settings.BASE_DIR / 'reports' / VERSION / suffix
@@ -185,6 +193,7 @@ def main():
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--verbose-diagnostics', action='store_true')
     parser.add_argument('--validate-only', action='store_true')
+    parser.add_argument('--legacy-only', action='store_true')
     args = parser.parse_args()
     os.environ['DJANGO_SETTINGS_MODULE'] = 'careercoach.test_settings'
     try:
