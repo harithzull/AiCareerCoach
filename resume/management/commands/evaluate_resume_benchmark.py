@@ -24,6 +24,7 @@ class Command(BaseCommand):
         parser.add_argument('--verbose-diagnostics', action='store_true')
         parser.add_argument('--validate-only', action='store_true')
         parser.add_argument('--legacy-only', action='store_true')
+        parser.add_argument('--suite', choices=('original', 'realistic'), default='original')
 
     def handle(self, *args, **options):
         command = [sys.executable, '-B', '-m', 'resume.benchmark.worker']
@@ -31,7 +32,7 @@ class Command(BaseCommand):
                            ('verbose_diagnostics', '--verbose-diagnostics'), ('legacy_only', '--legacy-only')):
             if options[name]:
                 command.append(flag)
-        for name, flag in (('partition', '--partition'), ('output_dir', '--output-dir')):
+        for name, flag in (('partition', '--partition'), ('output_dir', '--output-dir'), ('suite', '--suite')):
             if options[name] is not None:
                 value = options[name].resolve() if name == 'output_dir' else options[name]
                 command.extend([flag, str(value)])

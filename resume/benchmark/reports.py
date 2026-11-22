@@ -176,9 +176,12 @@ def _diagnostic_tables(diagnostics, strata):
 
 def markdown(report):
     info, counts = report['metadata'], report['counts']
+    selection = info['selection'].get('suite', 'original')
+    partition_summary = (f" ({counts['development']} development, {counts['holdout']} holdout)"
+                         if selection == 'original' else f" in the separate {selection} suite")
     lines = [
         f'# {info["benchmark_version"]}', '',
-        f"Evaluated **{counts['cases']} cases** ({counts['development']} development, {counts['holdout']} holdout) "
+        f"Evaluated **{counts['cases']} cases**{partition_summary} "
         f"across **{counts['case_variants']} variants** and {counts['negative_controls']} negative controls.", '',
         f"- Extractor: \x60{info['extractor_version']}\x60",
         f"- Git: \x60{info['git']['commit']}\x60 (dirty: {info['git']['dirty']})",

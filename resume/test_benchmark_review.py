@@ -1,10 +1,19 @@
 """Review diagnostics with hand-labeled outcomes."""
+from io import BytesIO
+import json
+from unittest.mock import patch
+from zipfile import ZipFile
+
 from django.test import SimpleTestCase
+from pypdf import PdfReader
 
 from .benchmark.assignment import maximum_assignment
 from .benchmark.diagnostics import evidence_aware_record_matching, strict_skill_support
+from .benchmark.dataset import load
+from .benchmark.realistic import ROOT, cases_from, docx_document, fingerprints, html_document
 from .benchmark.scoring import prf, score
-from .benchmark.worker import semantic_hash
+from .benchmark.worker import _run_case, semantic_hash
+from .constants import MAX_FILE_BYTES, MAX_PAGES
 from .intelligence.schema import Evidence, Extraction, Suggestion
 from .test_benchmark import annotation, expected_skill, fixture, predicted_skill
 
@@ -151,3 +160,49 @@ class StrictSupportTests(SimpleTestCase):
         self.assertIsNone(result['accuracy'])
         self.assertIsNone(result['joint']['f1'])
         self.assertEqual(len(result['confusion']), 5)
+
+
+class RealisticDocumentTests(SimpleTestCase):
+    def test_paired_fixtures_match_frozen_hashes_and_have_layout_features(self):
+        _, splits = load()
+        cases = cases_from([case for rows in splits.values() for case in rows])
+        manifest = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(cases), 8)
+        self.assertEqual({case['metadata']['language'] for case in cases}, {'en', 'ms', 'mixed'})
+        for case in cases:
+            kind = case['metadata']['layout']
+            with self.subTest(kind=kind):
+                pdf = (ROOT / (case['case_id'] + '.pdf')).read_bytes()
+                docx = docx_document(case)
+                self.assertEqual(fingerprints(case, pdf), manifest['cases'][case['case_id']])
+                self.assertEqual(docx, docx_document(case))
+                self.assertTrue(all(0 < len(data) <= MAX_FILE_BYTES for data in (pdf, docx)))
+                reader = PdfReader(BytesIO(pdf), strict=True)
+                self.assertLessEqual(len(reader.pages), MAX_PAGES)
+                self.assertNotIn('/OpenAction', reader.root_object)
+                self.assertNotIn('/EmbeddedFiles', reader.root_object.get('/Names', {}))
+                self.assertIn('Synthetic résumé', html_document(case))
+                with ZipFile(BytesIO(docx)) as archive:
+                    body = archive.read('word/document.xml')
+                    self.assertIn(b'<w:sectPr>', body)
+                    self.assertNotIn(b'TargetMode="External"', archive.read('word/_rels/document.xml.rels'))
+                    if kind == 'header_footer':
+                        self.assertIn('word/header1.xml', archive.namelist())
+                        self.assertIn('word/footer1.xml', archive.namelist())
+                    elif kind == 'multi_page':
+                        self.assertGreaterEqual(len(reader.pages), 2)
+                        self.assertIn(b'w:type="page"', body)
+                    elif kind == 'text_box':
+                        self.assertIn(b'w:txbxContent', body)
+                    elif kind == 'bullets':
+                        self.assertIn(b'w:numPr', body)
+
+    def test_document_generation_failure_is_reported_as_a_case_variant(self):
+        def unavailable(case, fmt):
+            raise ValueError('Synthetic rendering failure.')
+
+        with patch('resume.services.extraction.extract_text') as extract:
+            result = _run_case(fixture('Test copy'), 'pdf', None, document_factory=unavailable)
+        extract.assert_not_called()
+        self.assertEqual(result['document']['status'], 'fixture_generation_failed')
+        self.assertEqual(result['failures'][0]['type'], 'document_rejection')

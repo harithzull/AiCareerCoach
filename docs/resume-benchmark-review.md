@@ -49,3 +49,43 @@ as false positives and wrong states and missing predictions as false negatives
 for the relevant state. Joint correctness requires both the mention and state.
 When an ambiguous or unsupported statement is credited as an explicit or
 inferred skill, the report records the statement as an unsafe positive claim.
+
+## Separate document suite
+
+`resume-realistic-documents-v1` uses eight paired cases. Coverage includes
+single and two-column layouts, a table, bullets, bold headings, headers and
+footers, a text box, two pages, a long project description, and English,
+Bahasa Melayu, and mixed text. Each pair has one source and one annotation
+set. Solo layout text such as the fictional footer is part of the canonical
+document. Paired case IDs use the `RLDV1` prefix.
+
+The PDFs are committed, hashed exports from Chromium printing locally authored
+HTML. They are not Word, Canva, or Google Docs exports. The styled DOCX files
+use conventional OOXML elements generated with the standard library.
+`python-docx` is not needed to reproduce the suite. Browser metadata may
+vary when re-exporting the same HTML, so the exact PDF bytes are pinned.
+The runner uses those bytes and checks both format hashes before extracting.
+
+```powershell
+python manage.py evaluate_resume_benchmark --suite realistic --settings=careercoach.test_settings
+```
+
+The realistic reports live under `reports/resume-realistic-documents-v1/`,
+separate from the original dataset and its lightweight document fixtures.
+
+| Paired suite measure | Chromium PDF | Styled DOCX |
+| --- | ---: | ---: |
+| Accepted and extracted | 8/8 | 8/8 |
+| Token retention | 225/228 | 225/228 |
+| Ordered token recall | 98.7% | 96.9% |
+| Sections F1 | 100.0% | 97.0% |
+| Supported-skill F1 | 100.0% | 96.6% |
+| Education, work, and project record F1 | 100.0% each | 100.0% each |
+| Evidence attribution precision | 25/33 | 25/34 |
+| Expected evidence anchors covered | 36/47 | 37/47 |
+
+The record scores measure primary record detection. They coexist with
+incorrect and extra fields in the long-description and bilingual fixtures.
+The DOCX header and footer order differed from the canonical source in one
+case. This small simulated authoring suite supports regression comparisons
+on these exact paired inputs.

@@ -19,7 +19,8 @@ def network_blocked(*args, **kwargs):
 
 
 def _select(cases, args):
-    partition = args.partition or ('all' if args.all or args.case_id else 'development')
+    separate = args.suite != 'original'
+    partition = args.partition or ('all' if args.all or args.case_id or separate else 'development')
     selected = [case for case in cases if partition == 'all' or case['partition'] == partition]
     if args.case_id:
         ids = set(args.case_id)
@@ -27,7 +28,8 @@ def _select(cases, args):
         if missing:
             raise ValueError('Unknown or unselected case IDs: ' + ', '.join(sorted(missing)))
         selected = [case for case in selected if case['case_id'] in ids]
-    formats = [name for name in FORMATS if name in (args.formats or ['text'])]
+    defaults = ['pdf', 'docx'] if args.suite == 'realistic' else ['text']
+    formats = [name for name in FORMATS if name in (args.formats or defaults)]
     return partition, selected, formats
 
 
@@ -36,7 +38,7 @@ def _git(root, *args):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def _run_case(case, format_name, extractor, *, diagnostics=False):
+def _run_case(case, format_name, extractor, *, diagnostics=False, document_factory=None):
     from hashlib import sha256
 
     from resume.intelligence.pipeline import AnalysisUnavailable, UnsupportedText
@@ -53,7 +55,7 @@ def _run_case(case, format_name, extractor, *, diagnostics=False):
     actual = case['text']
     if format_name != 'text':
         try:
-            data = generate(case, format_name)
+            data = (document_factory or generate)(case, format_name)
         except (ValueError, UnicodeError) as exc:
             row['document'] = {'status': 'fixture_generation_failed', 'valid': False, 'error_code': type(exc).__name__,
                                'expected': 'completed'}
@@ -149,17 +151,30 @@ def execute(args):
     lookup, catalog = build_catalog(manifest['catalog'])
     cases = validate(manifest, parts, lookup)
     print(f'Validated {VERSION}: {len(cases)} cases (70 development, 30 holdout).')
+    benchmark_version, fixture_manifest, document_factory = VERSION, None, None
+    if args.suite == 'realistic':
+        from .realistic import VERSION as REALISTIC_VERSION, load_realistic
+        if args.partition or args.legacy_only or 'text' in (args.formats or []):
+            raise ValueError('The realistic suite uses paired PDF/DOCX fixtures and diagnostic reporting.')
+        benchmark_version = REALISTIC_VERSION
+        cases, fixture_manifest, documents = load_realistic(cases, lookup)
+
+        def document_factory(case, fmt):
+            return documents[case['case_id'], fmt]
+
+        print(f'Validated {benchmark_version}: {len(cases)} paired cases.')
     if args.validate_only:
         return
     partition, selected, formats = _select(cases, args)
     extractor = DeterministicExtractor()
-    runs = [_run_case(case, name, extractor, diagnostics=not args.legacy_only) for name in formats for case in selected
+    runs = [_run_case(case, name, extractor, diagnostics=not args.legacy_only, document_factory=document_factory)
+            for name in formats for case in selected
             if name in case['metadata']['formats']]
     if not runs:
         raise ValueError('No document or text variants match this selection.')
-    negatives = _negative_runs(formats)
+    negatives = _negative_runs(formats) if args.suite == 'original' else []
     metadata = {
-        'benchmark_version': VERSION, 'extractor_version': EXTRACTOR_VERSION, 'scorer_version': 'v1',
+        'benchmark_version': benchmark_version, 'extractor_version': EXTRACTOR_VERSION, 'scorer_version': 'v1',
         'selection': {'partition': partition, 'formats': formats, 'requested_case_ids': args.case_id or []},
         'git': {'commit': _git(settings.BASE_DIR, 'rev-parse', 'HEAD'),
                 'dirty': bool(_git(settings.BASE_DIR, 'status', '--porcelain'))},
@@ -169,13 +184,17 @@ def execute(args):
         'catalog': catalog, 'partitions': manifest['partitions'],
         'semantic_sha256': semantic_hash(runs, negatives),
     }
+    if fixture_manifest:
+        metadata['fixture_manifest'] = fixture_manifest
+        metadata['selection']['suite'] = args.suite
+        metadata['partitions'] = {}
     if not args.legacy_only:
         from .diagnostics import VERSION as DIAGNOSTICS_VERSION
         metadata.update(report_schema_version=2, diagnostics_version=DIAGNOSTICS_VERSION,
                         extended_semantic_sha256=semantic_hash(runs, negatives, extended=True))
     report = build_report(metadata, runs, negatives)
     suffix = partition + '-' + '-'.join(formats)
-    output = args.output_dir or settings.BASE_DIR / 'reports' / VERSION / suffix
+    output = args.output_dir or settings.BASE_DIR / 'reports' / benchmark_version / suffix
     write_reports(report, output)
     print(f'Wrote {len(runs)} case variants and {len(negatives)} negative controls to {output}.')
     if args.verbose_diagnostics:
@@ -194,6 +213,7 @@ def main():
     parser.add_argument('--verbose-diagnostics', action='store_true')
     parser.add_argument('--validate-only', action='store_true')
     parser.add_argument('--legacy-only', action='store_true')
+    parser.add_argument('--suite', choices=('original', 'realistic'), default='original')
     args = parser.parse_args()
     os.environ['DJANGO_SETTINGS_MODULE'] = 'careercoach.test_settings'
     try:
