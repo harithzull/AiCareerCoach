@@ -2,11 +2,11 @@
 from django.test import SimpleTestCase
 
 from .benchmark.assignment import maximum_assignment
-from .benchmark.diagnostics import evidence_aware_record_matching
+from .benchmark.diagnostics import evidence_aware_record_matching, strict_skill_support
 from .benchmark.scoring import prf, score
 from .benchmark.worker import semantic_hash
 from .intelligence.schema import Evidence, Extraction, Suggestion
-from .test_benchmark import annotation, fixture
+from .test_benchmark import annotation, expected_skill, fixture, predicted_skill
 
 
 def work_record(text, title, employer, *, after=0):
@@ -93,3 +93,61 @@ class EvidenceAwareRecordTests(SimpleTestCase):
         review = [{'score': {'value': 2}, 'diagnostics': {'metric': 1}, 'timing_ms': {'analysis': 3}}]
         self.assertEqual(semantic_hash(legacy, []), semantic_hash(review, []))
         self.assertNotEqual(semantic_hash(legacy, [], extended=True), semantic_hash(review, [], extended=True))
+
+
+class StrictSupportTests(SimpleTestCase):
+    def test_statement_support_joint_errors_extras_and_missing(self):
+        text = (
+            'I developed a Python application.\n'
+            'Currently learning Docker.\n'
+            'I have no experience with AWS.\n'
+            'Our vendor uses PostgreSQL.\n'
+            'Interested in learning Kubernetes.\n'
+            'My colleague manages the SQL database.\n'
+            'Used Django during my internship.'
+        )
+        expected = [
+            ('Python', 'explicit'), ('Docker', 'ambiguous'), ('AWS', 'unsupported'),
+            ('PostgreSQL', 'unsupported'), ('Kubernetes', 'unsupported'), ('SQL', 'unsupported'),
+            ('Django', 'explicit'),
+        ]
+        sql_offset = text.index('My colleague')
+        gold = [expected_skill(text, label, support=state, after=sql_offset if label == 'SQL' else 0)
+                for label, state in expected]
+        predicted = [('Python', 'inferred'), ('Docker', 'explicit'), ('AWS', 'unsupported'),
+                     ('PostgreSQL', 'explicit'), ('SQL', 'explicit'), ('Django', 'explicit'),
+                     ('Django', 'explicit')]
+        guesses = [predicted_skill(text, label, support=state, after=sql_offset if label == 'SQL' else 0)
+                   for label, state in predicted]
+        output = Extraction([], guesses, ())
+        case = fixture(text, skill=gold)
+        result = strict_skill_support(case, text, output)
+        self.assertEqual(result['joint'], prf(2, 5, 5))
+        self.assertEqual(result['accuracy'], 2 / 6)
+        self.assertEqual(result['missing_predictions'], 1)
+        self.assertEqual(result['extra_predictions'], 1)
+        self.assertEqual(result['confusion']['explicit']['inferred'], 1)
+        self.assertEqual(result['confusion']['unsupported']['<missing>'], 1)
+        self.assertEqual(result['confusion']['<extra>']['explicit'], 1)
+        self.assertEqual(result['per_state']['ambiguous'], prf(0, 0, 1))
+        self.assertEqual(result['per_state']['unsupported'], prf(1, 0, 3))
+        self.assertEqual({row['mention'] for row in result['unsafe_positive_claims']}, {'Docker', 'PostgreSQL', 'SQL'})
+        self.assertEqual(score(case, text, output)['metrics']['supported_skills']['tp'], 2)
+
+    def test_repeated_skill_is_paired_by_the_statement_even_if_state_is_wrong(self):
+        text = 'No experience with SQL.\nUsed SQL on placement.'
+        placement = text.index('Used')
+        gold = [expected_skill(text, 'SQL', support='unsupported'),
+                expected_skill(text, 'SQL', support='explicit', after=placement)]
+        guesses = [predicted_skill(text, 'SQL', support='unsupported', after=placement),
+                   predicted_skill(text, 'SQL', support='explicit')]
+        result = strict_skill_support(fixture(text, skill=gold), text, Extraction([], guesses, ()))
+        self.assertEqual(result['joint'], prf(0, 2, 2))
+        self.assertEqual(result['confusion']['unsupported']['explicit'], 1)
+        self.assertEqual(result['unsafe_positive_claims'][0]['statement'], 'No experience with SQL.')
+
+    def test_empty_diagnostic_has_no_undefined_scores_set_to_perfect(self):
+        result = strict_skill_support(fixture('No skills named.'), 'No skills named.', Extraction([], [], ()))
+        self.assertIsNone(result['accuracy'])
+        self.assertIsNone(result['joint']['f1'])
+        self.assertEqual(len(result['confusion']), 5)

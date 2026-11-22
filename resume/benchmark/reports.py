@@ -149,7 +149,29 @@ def _diagnostic_tables(diagnostics, strata):
                          f"{counts.get('exact', 0)} | {counts.get('partial', 0)} | "
                          f"{counts.get('ambiguous_expected', 0)}/{counts.get('ambiguous_predicted', 0)} | "
                          f"{counts.get('unmatched_expected', 0)}/{counts.get('unmatched_predicted', 0)} |")
-    return [*lines, '']
+    lines.extend(['', '## Strict skill support and joint correctness', ''])
+    for name, block in diagnostics.items():
+        support = block['strict_skill_support']
+        joint = support['joint']
+        lines.extend([
+            f'### {name}', '',
+            f"Exact state among paired claims: {support['correct']}/{support['paired']} "
+            f"({_percent(support['accuracy'])}). Missing: {support['missing_predictions']}. "
+            f"Extra: {support['extra_predictions']}. Unsafe positive claims: {len(support['unsafe_positive_claims'])}.",
+            f"Joint mention and support precision / recall / F1: {_percent(joint['precision'])} / "
+            f"{_percent(joint['recall'])} / {_percent(joint['f1'])}.", '',
+            '| Expected / predicted | Explicit | Inferred | Ambiguous | Unsupported | Missing |',
+            '| --- | ---: | ---: | ---: | ---: | ---: |',
+            *(' | '.join([f'| {state}', *(str(value) for value in counts.values())]) + ' |'
+              for state, counts in support['confusion'].items()),
+            '',
+            '| State | TP | FP | FN | Precision | Recall | F1 |',
+            '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+            *('| ' + ' | '.join([state, *(str(m[key]) for key in ('tp', 'fp', 'fn')),
+                                  *(_percent(m[key]) for key in ('precision', 'recall', 'f1'))]) + ' |'
+              for state, m in support['per_state'].items()), '',
+        ])
+    return lines
 
 
 def markdown(report):

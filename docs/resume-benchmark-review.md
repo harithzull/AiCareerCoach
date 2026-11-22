@@ -34,3 +34,18 @@ The assignment maximizes total weight globally. An edge that can be removed
 without changing the optimum is ambiguous. Ambiguous endpoints are reported
 separately and are excluded from diagnostic true positives. The original
 exact-match score remains available, including through `--legacy-only`.
+
+## Strict skill support
+
+The strict diagnostic pairs normalized mentions one-to-one and prioritizes
+aligned statements. If the same mention has more than one annotated context,
+the evidence must identify the context. Pairing never looks at the expected
+support label to improve a score. The four-state confusion matrix includes
+missing and extra predictions. Accuracy uses paired claims as its denominator
+and reports the missing and extra counts alongside it.
+
+Per-state precision, recall, and F1 count wrong states and extra predictions
+as false positives and wrong states and missing predictions as false negatives
+for the relevant state. Joint correctness requires both the mention and state.
+When an ambiguous or unsupported statement is credited as an explicit or
+inferred skill, the report records the statement as an unsafe positive claim.

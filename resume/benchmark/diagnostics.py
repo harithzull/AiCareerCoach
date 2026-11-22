@@ -4,7 +4,7 @@ from difflib import SequenceMatcher
 
 from recommender.normalization import normalize_label
 
-from .assignment import unambiguous_assignment
+from .assignment import maximum_assignment, unambiguous_assignment
 from .dataset import PRIMARY_FIELD
 from .scoring import _claim_rows, _covers, _equal, _locations, _span_valid, prf
 
@@ -13,6 +13,9 @@ VERSION = 'review-v1'
 RECORD_MINIMUM_WEIGHT = 60
 RECORD_MINIMUM_SIMILARITY = 0.80
 IDENTITY = {'education': 'institution', 'experience': 'organization', 'project': 'project_url'}
+STATES = ('explicit', 'inferred', 'ambiguous', 'unsupported')
+ACTUAL_STATES = (*STATES, '<missing>')
+EXPECTED_STATES = (*STATES, '<extra>')
 
 
 def _anchors(canonical, actual, gold, guess):
@@ -83,8 +86,66 @@ def evidence_aware_record_matching(case, actual, output):
     return results
 
 
+def _empty_matrix():
+    return {gold: {guess: 0 for guess in ACTUAL_STATES} for gold in EXPECTED_STATES}
+
+
+def _support_results(matrix, unsafe):
+    correct = sum(matrix[state][state] for state in STATES)
+    paired = sum(matrix[gold][guess] for gold in STATES for guess in STATES)
+    missing = sum(matrix[gold]['<missing>'] for gold in STATES)
+    extra = sum(matrix['<extra>'][guess] for guess in STATES)
+    state_metrics = {}
+    for state in STATES:
+        tp = matrix[state][state]
+        state_metrics[state] = prf(tp, sum(matrix[row][state] for row in EXPECTED_STATES) - tp,
+                                   sum(matrix[state].values()) - tp)
+    return {
+        'confusion': matrix, 'correct': correct, 'paired': paired,
+        'accuracy': correct / paired if paired else None,
+        'missing_predictions': missing, 'extra_predictions': extra,
+        'per_state': state_metrics, 'joint': prf(correct, paired + extra - correct, paired + missing - correct),
+        'unsafe_positive_claims': unsafe,
+    }
+
+
+def strict_skill_support(case, actual, output):
+    gold = case['expected']['skill']
+    guesses = _claim_rows(output.suggestions)['skill']
+    expected_counts = Counter(normalize_label(row['value']) for row in gold)
+    weights = {}
+    for i, annotated in enumerate(gold):
+        label = normalize_label(annotated['value'])
+        for j, observed in enumerate(guesses):
+            if normalize_label(observed['value']) != label:
+                continue
+            anchors = _anchors(case['text'], actual, annotated, observed)
+            if anchors or expected_counts[label] == 1:
+                weights[i, j] = 1 + 100 * len(anchors)
+    pairs, _ = maximum_assignment(len(gold), len(guesses), weights)
+    matched_gold = {i for i, _ in pairs}
+    matched_guesses = {j for _, j in pairs}
+    matrix = _empty_matrix()
+    unsafe = []
+    for i, j in pairs:
+        expected, observed = gold[i]['support'], guesses[j]['support']
+        matrix[expected][observed] += 1
+        if expected in ('ambiguous', 'unsupported') and observed in ('explicit', 'inferred'):
+            anchor = gold[i]['evidence'][0]
+            unsafe.append({'mention': gold[i]['value'], 'expected': expected, 'predicted': observed,
+                           'statement': case['text'][anchor['statement_start']:anchor['statement_end']]})
+    for i, row in enumerate(gold):
+        if i not in matched_gold:
+            matrix[row['support']]['<missing>'] += 1
+    for j, row in enumerate(guesses):
+        if j not in matched_guesses:
+            matrix['<extra>'][row['support']] += 1
+    return _support_results(matrix, unsafe)
+
+
 def diagnose(case, actual, output):
-    return {'evidence_aware_record_matching': evidence_aware_record_matching(case, actual, output)}
+    return {'evidence_aware_record_matching': evidence_aware_record_matching(case, actual, output),
+            'strict_skill_support': strict_skill_support(case, actual, output)}
 
 
 def summarize(rows):
@@ -96,4 +157,14 @@ def summarize(rows):
             counts.update(result[category]['counts'])
             metrics.update({key: result[category]['metrics'][key] for key in ('tp', 'fp', 'fn')})
         results[category] = {'counts': dict(counts), 'metrics': prf(**metrics)}
-    return {'evidence_aware_record_matching': results}
+    matrix = _empty_matrix()
+    unsafe = []
+    for row in rows:
+        if not row.get('diagnostics'):
+            continue
+        support = row['diagnostics']['strict_skill_support']
+        for expected in EXPECTED_STATES:
+            for observed in ACTUAL_STATES:
+                matrix[expected][observed] += support['confusion'][expected][observed]
+        unsafe.extend({'case_id': row['case_id'], **claim} for claim in support['unsafe_positive_claims'])
+    return {'evidence_aware_record_matching': results, 'strict_skill_support': _support_results(matrix, unsafe)}
