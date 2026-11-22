@@ -28,7 +28,7 @@ def _select(cases, args):
         if missing:
             raise ValueError('Unknown or unselected case IDs: ' + ', '.join(sorted(missing)))
         selected = [case for case in selected if case['case_id'] in ids]
-    defaults = ['pdf', 'docx'] if args.suite == 'realistic' else ['text']
+    defaults = {'realistic': ['pdf', 'docx'], 'reserved': FORMATS}.get(args.suite, ['text'])
     formats = [name for name in FORMATS if name in (args.formats or defaults)]
     return partition, selected, formats
 
@@ -36,6 +36,12 @@ def _select(cases, args):
 def _git(root, *args):
     result = subprocess.run(['git', *args], cwd=root, capture_output=True, text=True, check=False)
     return result.stdout.strip() if result.returncode == 0 else None
+
+
+def _check_frozen_checkout(root, frozen_commit):
+    if (not frozen_commit or frozen_commit != _git(root, 'rev-parse', 'HEAD')
+            or _git(root, 'status', '--porcelain') != ''):
+        raise ValueError('Reserved evaluation requires --frozen-commit with the exact HEAD SHA and a clean checkout.')
 
 
 def _run_case(case, format_name, extractor, *, diagnostics=False, document_factory=None):
@@ -142,11 +148,17 @@ def execute(args):
     import django
     from django.conf import settings
 
-    from resume.intelligence.pipeline import DeterministicExtractor
     from resume.intelligence.schema import EXTRACTOR_VERSION
     from .catalog import build_catalog
     from .reports import build_report, write_reports
 
+    if args.suite != 'reserved' and (args.reserved_data_dir or args.frozen_commit):
+        raise ValueError('Reserved dataset options require --suite reserved.')
+    if args.suite == 'reserved':
+        if args.partition or args.case_id or args.formats or args.legacy_only or args.verbose_diagnostics:
+            raise ValueError('Use the full reserved suite without partition, case, format, legacy, or verbose overrides.')
+        if not args.validate_only:
+            _check_frozen_checkout(settings.BASE_DIR, args.frozen_commit)
     manifest, parts = load()
     lookup, catalog = build_catalog(manifest['catalog'])
     cases = validate(manifest, parts, lookup)
@@ -163,8 +175,26 @@ def execute(args):
             return documents[case['case_id'], fmt]
 
         print(f'Validated {benchmark_version}: {len(cases)} paired cases.')
+    elif args.suite == 'reserved':
+        from .documents import pdf_bytes
+        from .realistic import docx_document
+        from .reserved import DEFAULT_DIR, load_reserved
+        from resume.constants import MAX_FILE_BYTES
+
+        cases, fixture_manifest = load_reserved(args.reserved_data_dir or DEFAULT_DIR, cases, lookup, catalog['sha256'])
+        benchmark_version = fixture_manifest['version']
+
+        def document_factory(case, fmt):
+            data = docx_document(case) if fmt == 'docx' else pdf_bytes(case['text'], case['metadata']['layout'])
+            if not 0 < len(data) <= MAX_FILE_BYTES:
+                raise ValueError('Reserved document exceeds fixture limits.')
+            return data
+
+        print(f'Validated {benchmark_version}: {len(cases)} reserved cases. Labels are excluded from validation output.')
     if args.validate_only:
         return
+    from resume.intelligence.pipeline import DeterministicExtractor
+
     partition, selected, formats = _select(cases, args)
     extractor = DeterministicExtractor()
     runs = [_run_case(case, name, extractor, diagnostics=not args.legacy_only, document_factory=document_factory)
@@ -190,10 +220,15 @@ def execute(args):
         metadata['partitions'] = {}
     if not args.legacy_only:
         from .diagnostics import VERSION as DIAGNOSTICS_VERSION
+        from .reserved import POLICY
         metadata.update(report_schema_version=2, diagnostics_version=DIAGNOSTICS_VERSION,
-                        extended_semantic_sha256=semantic_hash(runs, negatives, extended=True))
+                        extended_semantic_sha256=semantic_hash(runs, negatives, extended=True),
+                        partition_policy=POLICY)
+        metadata['environment']['scipy'] = package_version('scipy')
+    if args.suite == 'reserved':
+        metadata['frozen_commit'] = args.frozen_commit
     report = build_report(metadata, runs, negatives)
-    suffix = partition + '-' + '-'.join(formats)
+    suffix = partition + '-' + '-'.join(formats) + ('-legacy' if args.legacy_only else '')
     output = args.output_dir or settings.BASE_DIR / 'reports' / benchmark_version / suffix
     write_reports(report, output)
     print(f'Wrote {len(runs)} case variants and {len(negatives)} negative controls to {output}.')
@@ -213,7 +248,9 @@ def main():
     parser.add_argument('--verbose-diagnostics', action='store_true')
     parser.add_argument('--validate-only', action='store_true')
     parser.add_argument('--legacy-only', action='store_true')
-    parser.add_argument('--suite', choices=('original', 'realistic'), default='original')
+    parser.add_argument('--suite', choices=('original', 'realistic', 'reserved'), default='original')
+    parser.add_argument('--reserved-data-dir', type=Path)
+    parser.add_argument('--frozen-commit')
     args = parser.parse_args()
     os.environ['DJANGO_SETTINGS_MODULE'] = 'careercoach.test_settings'
     try:

@@ -89,3 +89,75 @@ incorrect and extra fields in the long-description and bilingual fixtures.
 The DOCX header and footer order differed from the canonical source in one
 case. This small simulated authoring suite supports regression comparisons
 on these exact paired inputs.
+
+## Partition and evaluator policy
+
+| Partition | Policy |
+| --- | --- |
+| Development | Tune and debug here before freezing a candidate. |
+| Historical holdout | The 30 original cases have been run and inspected. Use their scores for descriptive comparison. |
+| Reserved | The separate `resume-blind-evaluation-v1` corpus has 30 independently authored fictional resumes, seven professions, three language groups, and 16 paired PDF/DOCX configurations. Its repository labels are accessible to developers. It is a reserved set with visible labels. |
+
+The reserved manifest pins source text, gold labels, case membership, and
+the effective catalog. It is outside ordinary selections. The following
+command checks its schema and hashes without constructing documents or
+invoking the extractor.
+
+```powershell
+python manage.py evaluate_resume_benchmark --suite reserved --validate-only --settings=careercoach.test_settings
+```
+
+For a genuinely blinded experiment, a separate evaluator should author
+and retain labels outside this repository with access controlled by the
+team's existing permissions. The evaluator can provide a separate bundle
+using the reserved `cases.jsonl` and `manifest.json` schema and a unique
+dataset version. `--reserved-data-dir` selects that bundle. The flag
+selects data and does not enforce who can see it.
+
+Tune with development cases, freeze the extractor and its configuration,
+record the full Git SHA and catalog fingerprint, then run the historical
+holdout for comparison. The separate evaluator can then run the final set
+once from the clean candidate checkout, using their controlled report
+destination.
+
+```powershell
+python manage.py evaluate_resume_benchmark --suite reserved --frozen-commit FULL_CANDIDATE_SHA --reserved-data-dir EVALUATOR_BUNDLE --output-dir EVALUATOR_REPORTS --settings=careercoach.test_settings
+```
+
+Report the candidate, dataset and environment identifiers and the observed
+limitations. If final failures drive a subsequent tuning cycle, mark the
+corpus exposed and commission another final set. No reserved scores were
+computed in this phase.
+
+## Review measurements
+
+The report schema is version 2 and the diagnostic scorer is `review-v1`.
+`semantic_sha256` continues to hash the original semantic payload.
+`extended_semantic_sha256` also covers the diagnostics. Use
+`--legacy-only` for the original report shape and select a distinct
+`--output-dir` to compare reports side by side.
+
+| Original input | Education exact / evidence-aware F1 | Work exact / evidence-aware F1 | Project exact / evidence-aware F1 |
+| --- | ---: | ---: | ---: |
+| Canonical text (100) | 94.4% / 94.4% | 93.8% / 93.8% | 93.6% / 93.6% |
+| Lightweight PDF (24) | 71.4% / 42.9% | 50.0% / 33.3% | 40.0% / 40.0% |
+| Lightweight DOCX (24) | 93.3% / 93.3% | 87.5% / 87.5% | 80.0% / 80.0% |
+
+The canonical diagnostic matched 17 education, 38 work, and 22 project
+records. It recorded zero partial and zero ambiguous assignments on this
+corpus. Handcrafted tests cover both outcomes. The stricter evidence checks
+leave more PDF records unpaired, which is an attribution finding rather
+than a change to the original exact-match scores.
+
+On canonical text the strict support diagnostic was correct on 171 of
+179 paired mentions (95.5%). It counted 18 missing and one extra prediction
+separately and flagged seven unsupported statements as positive claims.
+Joint precision, recall, and F1 were 95.0%, 86.8%, and 90.7%. Per-state F1
+was 95.8% for explicit, 88.9% for ambiguous, and 75.9% for unsupported.
+The inferred class had no evaluable mentions on this selection.
+
+Local verification passed all 379 Django tests, the system and migration
+checks, deployment checks, and dependency consistency. The advisory audit
+reported no known vulnerabilities in the pinned requirements. The reserved
+manifest and annotations validated without evaluation. The four original
+semantic hashes above were reproduced in legacy mode.

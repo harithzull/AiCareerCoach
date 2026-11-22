@@ -162,7 +162,8 @@ def _diagnostic_tables(diagnostics, strata):
             f"{_percent(joint['recall'])} / {_percent(joint['f1'])}.", '',
             '| Expected / predicted | Explicit | Inferred | Ambiguous | Unsupported | Missing |',
             '| --- | ---: | ---: | ---: | ---: | ---: |',
-            *(' | '.join([f'| {state}', *(str(value) for value in counts.values())]) + ' |'
+            *(' | '.join([f'| {state}' if state != '<extra>' else '| Extra prediction',
+                          *(str(value) for value in counts.values())]) + ' |'
               for state, counts in support['confusion'].items()),
             '',
             '| State | TP | FP | FN | Precision | Recall | F1 |',
@@ -211,6 +212,10 @@ def markdown(report):
         lines.append('')
     if report.get('diagnostics'):
         lines.extend(_diagnostic_tables(report['diagnostics'], report['strata']))
+    if info.get('partition_policy'):
+        lines.extend(['## Partition policy', '',
+                      *(f'- **{name.capitalize()}** — {description}'
+                        for name, description in info['partition_policy'].items()), ''])
     if report['documents']:
         lines.extend(['## Document parsing', '',
                       '| Format | Accepted | Text success | Exact text | Token recall | Ordered token recall | Negative controls | Median ms |',

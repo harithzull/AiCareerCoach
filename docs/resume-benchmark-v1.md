@@ -34,7 +34,8 @@ actual extracted text for evidence.
 
 The dataset contains 100 separately authored fictional resumes with stable IDs
 `RBV1-001` through `RBV1-100`. The 70 development cases are available for tuning.
-Reserve the 30 holdout cases for comparison after changes are finalized.
+The 30 historical holdout cases were already inspected and serve descriptive
+comparisons. See the [separate reserved evaluation policy](resume-benchmark-review.md).
 
 | Profession | Total | Development | Holdout |
 | --- | ---: | ---: | ---: |
@@ -138,8 +139,8 @@ requests, user accounts, or private storage.
 Author new cases and evidence independently, validate their metadata and
 offsets, and review changes to the frozen hashes. Publish changes to
 benchmark inputs as a new version and preserve the older version for
-comparison. Tune on development cases. Keep holdout results separate until a
-change has been finalized.
+comparison. Tune on development cases. Use the historical holdout for
+descriptive comparison after finalizing a change.
 
 For future rule or model comparisons, reuse identical text or document bytes,
 ground truth, catalog, and metrics. Record the model version, prompt,

@@ -24,7 +24,9 @@ class Command(BaseCommand):
         parser.add_argument('--verbose-diagnostics', action='store_true')
         parser.add_argument('--validate-only', action='store_true')
         parser.add_argument('--legacy-only', action='store_true')
-        parser.add_argument('--suite', choices=('original', 'realistic'), default='original')
+        parser.add_argument('--suite', choices=('original', 'realistic', 'reserved'), default='original')
+        parser.add_argument('--reserved-data-dir', type=Path)
+        parser.add_argument('--frozen-commit')
 
     def handle(self, *args, **options):
         command = [sys.executable, '-B', '-m', 'resume.benchmark.worker']
@@ -32,9 +34,10 @@ class Command(BaseCommand):
                            ('verbose_diagnostics', '--verbose-diagnostics'), ('legacy_only', '--legacy-only')):
             if options[name]:
                 command.append(flag)
-        for name, flag in (('partition', '--partition'), ('output_dir', '--output-dir'), ('suite', '--suite')):
+        for name, flag in (('partition', '--partition'), ('output_dir', '--output-dir'), ('suite', '--suite'),
+                           ('reserved_data_dir', '--reserved-data-dir'), ('frozen_commit', '--frozen-commit')):
             if options[name] is not None:
-                value = options[name].resolve() if name == 'output_dir' else options[name]
+                value = options[name].resolve() if name in ('output_dir', 'reserved_data_dir') else options[name]
                 command.extend([flag, str(value)])
         for case_id in options['case_id'] or []:
             command.extend(['--case-id', case_id])

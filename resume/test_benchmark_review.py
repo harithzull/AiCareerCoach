@@ -1,5 +1,8 @@
 """Review diagnostics with hand-labeled outcomes."""
+from argparse import Namespace
+from contextlib import redirect_stdout
 from io import BytesIO
+from io import StringIO
 import json
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -9,10 +12,11 @@ from pypdf import PdfReader
 
 from .benchmark.assignment import maximum_assignment
 from .benchmark.diagnostics import evidence_aware_record_matching, strict_skill_support
-from .benchmark.dataset import load
+from .benchmark.dataset import load, partition_hashes
 from .benchmark.realistic import ROOT, cases_from, docx_document, fingerprints, html_document
+from .benchmark.reserved import DEFAULT_DIR
 from .benchmark.scoring import prf, score
-from .benchmark.worker import _run_case, semantic_hash
+from .benchmark.worker import _check_frozen_checkout, _run_case, execute, semantic_hash
 from .constants import MAX_FILE_BYTES, MAX_PAGES
 from .intelligence.schema import Evidence, Extraction, Suggestion
 from .test_benchmark import annotation, expected_skill, fixture, predicted_skill
@@ -206,3 +210,40 @@ class RealisticDocumentTests(SimpleTestCase):
         extract.assert_not_called()
         self.assertEqual(result['document']['status'], 'fixture_generation_failed')
         self.assertEqual(result['failures'][0]['type'], 'document_rejection')
+
+
+class ReservedPolicyTests(SimpleTestCase):
+    def test_bundled_dataset_is_separate_and_hash_pinned(self):
+        manifest = json.loads((DEFAULT_DIR / 'manifest.json').read_text(encoding='utf-8'))
+        cases = [json.loads(line) for line in (DEFAULT_DIR / 'cases.jsonl').read_text(encoding='utf-8').splitlines()]
+        self.assertEqual(len(cases), 30)
+        self.assertEqual({row['partition'] for row in cases}, {'reserved'})
+        self.assertEqual({row['metadata']['language'] for row in cases}, {'en', 'ms', 'mixed'})
+        self.assertEqual(manifest['status'], 'reserved-visible-labels')
+        self.assertEqual(partition_hashes(cases), manifest['hashes'])
+
+    def test_frozen_checkout_requires_exact_sha_and_clean_tree(self):
+        sha = 'a' * 40
+        with patch('resume.benchmark.worker._git', side_effect=[sha, '']):
+            _check_frozen_checkout(None, sha)
+        with patch('resume.benchmark.worker._git', side_effect=[sha, ' M candidate.py']):
+            with self.assertRaisesRegex(ValueError, 'clean checkout'):
+                _check_frozen_checkout(None, sha)
+        with patch('resume.benchmark.worker._git', return_value=sha):
+            with self.assertRaisesRegex(ValueError, 'exact HEAD SHA'):
+                _check_frozen_checkout(None, sha[:7])
+
+    def test_reserved_validation_never_scores_or_prints_labels(self):
+        secret_label = 'validation-test-label'
+        args = Namespace(suite='reserved', reserved_data_dir=None, frozen_commit=None, case_id=None, all=False,
+                         partition=None, formats=None, output_dir=None, legacy_only=False, verbose_diagnostics=False,
+                         validate_only=True)
+        with patch('resume.benchmark.worker.load', return_value=({'catalog': {}}, {})), \
+                patch('resume.benchmark.worker.validate', return_value=[]), \
+                patch('resume.benchmark.catalog.build_catalog', return_value=({}, {'sha256': 'catalog'})), \
+                patch('resume.benchmark.reserved.load_reserved',
+                      return_value=([{'expected': secret_label}], {'version': 'resume-blind-evaluation-v1'})), \
+                patch('resume.benchmark.worker._run_case') as scorer, redirect_stdout(StringIO()) as printed:
+            execute(args)
+        scorer.assert_not_called()
+        self.assertNotIn(secret_label, printed.getvalue())
