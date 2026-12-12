@@ -3,96 +3,215 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
-from django.shortcuts import render
-from django.views.decorators.http import require_POST, require_GET
+from django.db import transaction
+from django.http import JsonResponse, StreamingHttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
 
-from assessment.models import UserResponse
-from recommender.cache import get_cached_or_compute
-from recommender.scoring import riasec_profile
-from careercoach.security import rate_limited, serialized_user_work
+from careercoach.security import WorkInProgress, rate_limited, serialized_user_work, user_work_lock
+from chatbot.models import ChatMessage, ChatThread
+from chatbot.services.context import build_system_prompt
+from chatbot.services.llm import LLMUnavailable, complete_chat, is_configured, stream_chat
+from recommender.models import Career
 
 logger = logging.getLogger(__name__)
 
 _SESSION_KEY = "chatbot_history"
 _MAX_HISTORY = 20   # 10 exchanges (user + assistant pairs)
 _MAX_MSG_LEN = 1000
+_MAX_THREADS = 50
 
 
-def _build_system_prompt(user) -> str:
-    lines = [
-        "You are CareerCoach AI, a friendly and concise career guidance assistant embedded in the CareerCoach app.",
-        "Help the user understand their career recommendations, skill gaps, and learning roadmap.",
-        "Reference their specific data when relevant. Keep answers short and practical.",
-        "If asked something completely unrelated to careers or this app, gently redirect.",
-        "",
-        "== USER PROFILE ==",
-    ]
+def _build_system_prompt(user, *, career=None) -> str:
+    return build_system_prompt(user, career=career)
 
+
+def _parse_message_body(request):
+    if request.content_type != "application/json":
+        return None, JsonResponse({"error": "Expected application/json."}, status=415)
     try:
-        profile = user.profile
-        lines.append(f"Field of study: {profile.field_of_study or 'Not set'}")
-        lines.append(f"Experience level: {profile.experience_level or 'Not set'}")
-    except AttributeError:
-        lines.append("Profile: not completed yet")
+        body = json.loads(request.body)
+        if not isinstance(body, dict) or not isinstance(body.get("message"), str):
+            raise ValueError
+        user_message = body["message"].strip()
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        return None, JsonResponse({"error": "Invalid request body."}, status=400)
 
-    try:
-        response = UserResponse.objects.prefetch_related(
-            "riasec_answers__question", "skill_ratings"
-        ).get(user=user, completed_at__isnull=False)
+    if not user_message:
+        return None, JsonResponse({"error": "Message cannot be empty."}, status=400)
+    if len(user_message) > _MAX_MSG_LEN:
+        return None, JsonResponse({"error": f"Message too long (max {_MAX_MSG_LEN} characters)."}, status=400)
+    return user_message, None
 
-        # RIASEC profile
-        scores = riasec_profile(response)
-        sorted_scores = sorted(scores.items(), key=lambda x: -x[1])
-        if response.active_session_id:
-            display = response.active_session.result["scores"]
-            riasec_str = ", ".join(f"{t}={display[t]}" for t, _ in sorted_scores)
-            lines.append(f"RIASEC descriptive points out of 100 (not success probabilities): {riasec_str}")
-        else:
-            riasec_str = ", ".join(f"{t}={v * 100:.0f}" for t, v in sorted_scores)
-            lines.append(f"Legacy RIASEC scores (mean/5 on a 0–100 scale, not success probabilities): {riasec_str}")
 
-        # Top rated skills
-        top_skills = sorted(response.skill_ratings.all(), key=lambda s: -s.rating)[:10]
-        if top_skills:
-            skill_str = ", ".join(f"{s.skill_name} ({s.rating}/5)" for s in top_skills)
-            lines.append(f"User's top skills: {skill_str}")
-        else:
-            lines.append("Skills: none rated yet")
+def _auto_title(text: str) -> str:
+    cleaned = " ".join(text.split())
+    return (cleaned[:57] + "…") if len(cleaned) > 60 else (cleaned or "New conversation")
 
-        # Top career recommendations
-        recs = get_cached_or_compute(user, top_n=3, compute=False)
-        if recs:
-            lines.append("")
-            lines.append("== TOP CAREER RECOMMENDATIONS ==")
-            for i, rec in enumerate(recs, 1):
-                lines.append(
-                    f"{i}. {rec['career'].title} — {rec['final_score']} ranking points, not a success probability "
-                    f"(Interest {rec['interest_pct']}, Skill {rec['skill_pct']}, Background {rec['background_pct']}, each /100)"
-                )
-                if rec.get('explanation'):
-                    lines.append('   ' + rec['explanation']['summary'])
-                    lines.append('   Unavailable: ' + '; '.join(rec['explanation']['unavailable_evidence']))
-                if rec["missing_skills"]:
-                    missing = ", ".join(rec["missing_skills"][:6])
-                    label = 'Related skills to confirm or explore' if rec.get('explanation') else 'Legacy estimated core skills to explore'
-                    lines.append(f"   {label}: {missing}")
-                else:
-                    lines.append("   No unreported skills listed; this does not verify proficiency")
-        else:
-            lines.append("Recommendations: not yet generated (assessment may be incomplete)")
 
-    except UserResponse.DoesNotExist:
-        lines.append("Assessment: not completed yet")
+def _get_or_create_default_thread(user) -> ChatThread:
+    thread = ChatThread.objects.filter(user=user, is_archived=False).first()
+    if thread:
+        return thread
+    return ChatThread.objects.create(user=user, title="Career coaching")
 
-    return "\n".join(lines)
+
+def _thread_history(thread: ChatThread) -> list[dict]:
+    recent = list(thread.messages.order_by("-created_at", "-pk")[:_MAX_HISTORY])
+    recent.reverse()
+    return [{"role": m.role, "content": m.content} for m in recent]
 
 
 @login_required
 @require_GET
-def chat_page(request):
-    history = request.session.get(_SESSION_KEY, [])
-    return render(request, "chatbot/chat.html", {"history": history})
+def chat_page(request, thread_id=None):
+    threads = list(
+        ChatThread.objects.filter(user=request.user, is_archived=False)
+        .select_related("career")[:30]
+    )
+    active_thread = None
+    focused_career = None
+    prefill_prompt = request.GET.get("prompt", "").strip()[:300]
+
+    if thread_id is not None:
+        active_thread = get_object_or_404(
+            ChatThread.objects.select_related("career"),
+            pk=thread_id,
+            user=request.user,
+            is_archived=False,
+        )
+    else:
+        career_param = request.GET.get("career", "").strip()
+        if career_param.isdigit():
+            focused_career = Career.objects.filter(pk=int(career_param)).first()
+            if focused_career:
+                existing = ChatThread.objects.filter(
+                    user=request.user, career=focused_career, is_archived=False
+                ).first()
+                if existing:
+                    active_thread = existing
+        if active_thread is None and focused_career is None and threads:
+            active_thread = threads[0]
+
+    if active_thread is not None:
+        history = [
+            {"role": m.role, "content": m.content}
+            for m in active_thread.messages.all()
+        ]
+    else:
+        # Preserve legacy session history display when no DB thread exists yet.
+        history = request.session.get(_SESSION_KEY, [])
+
+    return render(request, "chatbot/chat.html", {
+        "threads": threads,
+        "active_thread": active_thread,
+        "focused_career": focused_career or (active_thread.career if active_thread else None),
+        "history": history,
+        "prefill_prompt": prefill_prompt,
+    })
+
+
+@login_required
+@require_POST
+@serialized_user_work
+def create_thread(request):
+    if ChatThread.objects.filter(user=request.user, is_archived=False).count() >= _MAX_THREADS:
+        return JsonResponse({"error": "Maximum active conversations reached. Delete an older chat first."}, status=409)
+    career = None
+    raw_career = request.POST.get("career_id", "").strip()
+    if raw_career.isdigit():
+        career = Career.objects.filter(pk=int(raw_career)).first()
+    title = f"{career.title} coaching"[:120] if career else "New conversation"
+    thread = ChatThread.objects.create(user=request.user, title=title, career=career)
+    if request.headers.get("Accept") == "application/json":
+        return JsonResponse({"id": str(thread.pk), "title": thread.title})
+    return redirect("chatbot:thread", thread_id=thread.pk)
+
+
+@login_required
+@require_POST
+@serialized_user_work
+def delete_thread(request, thread_id):
+    thread = get_object_or_404(ChatThread, pk=thread_id, user=request.user)
+    thread.delete()
+    if request.headers.get("Accept") == "application/json":
+        return JsonResponse({"ok": True})
+    return redirect("chatbot:chat")
+
+
+@login_required
+@require_POST
+@rate_limited("chat-minute", "CHAT_REQUESTS_PER_MINUTE", 60, by_user=True)
+@rate_limited("chat-day", "CHAT_REQUESTS_PER_DAY", 86400, by_user=True)
+def stream_message(request, thread_id):
+    thread = get_object_or_404(
+        ChatThread.objects.select_related("career"),
+        pk=thread_id,
+        user=request.user,
+        is_archived=False,
+    )
+    user_message, err_resp = _parse_message_body(request)
+    if err_resp is not None:
+        return err_resp
+
+    if not is_configured():
+        return JsonResponse({
+            "error": "The AI assistant is temporarily unavailable. Please try again later."
+        }, status=503)
+
+    lock_cm = user_work_lock(request.user)
+    try:
+        lock_cm.__enter__()
+    except WorkInProgress:
+        return JsonResponse({"error": "Another request is being processed. Please try again."}, status=409)
+
+    try:
+        system_prompt = _build_system_prompt(request.user, career=thread.career)
+        history = _thread_history(thread)
+        messages_payload = (
+            [{"role": "system", "content": system_prompt}]
+            + history
+            + [{"role": "user", "content": user_message}]
+        )
+    except Exception as exc:
+        lock_cm.__exit__(None, None, None)
+        logger.warning("Chat context build failed (%s)", type(exc).__name__)
+        return JsonResponse({"error": "The AI service could not respond. Please try again later."}, status=502)
+
+    def event_stream():
+        chunks: list[str] = []
+        try:
+            for delta in stream_chat(messages_payload):
+                chunks.append(delta)
+                yield f"data: {json.dumps({'delta': delta})}\n\n"
+            reply = "".join(chunks).strip()
+            if not reply or len(reply) > 12000:
+                raise ValueError("Invalid AI reply")
+            new_title = thread.title
+            with transaction.atomic():
+                is_first = not thread.messages.exists()
+                ChatMessage.objects.create(thread=thread, role=ChatMessage.Role.USER, content=user_message)
+                ChatMessage.objects.create(
+                    thread=thread,
+                    role=ChatMessage.Role.ASSISTANT,
+                    content=reply,
+                    model_name=settings.GROQ_MODEL,
+                )
+                if is_first and thread.title in ("New conversation", "Career coaching"):
+                    new_title = _auto_title(user_message)
+                ChatThread.objects.filter(pk=thread.pk).update(title=new_title, updated_at=timezone.now())
+            yield f"data: {json.dumps({'done': True, 'title': new_title})}\n\n"
+        except (LLMUnavailable, Exception) as exc:
+            logger.warning("Chat stream failed (%s)", type(exc).__name__)
+            yield f"data: {json.dumps({'error': 'The AI service could not respond. Please try again later.'})}\n\n"
+        finally:
+            lock_cm.__exit__(None, None, None)
+
+    response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
+    response["Cache-Control"] = "no-cache, private"
+    response["X-Accel-Buffering"] = "no"
+    return response
 
 
 @login_required
@@ -101,45 +220,45 @@ def chat_page(request):
 @rate_limited("chat-day", "CHAT_REQUESTS_PER_DAY", 86400, by_user=True)
 @serialized_user_work
 def send_message(request):
-    if request.content_type != "application/json":
-        return JsonResponse({"error": "Expected application/json."}, status=415)
-    try:
-        body = json.loads(request.body)
-        if not isinstance(body, dict) or not isinstance(body.get("message"), str):
-            raise ValueError
-        user_message = body["message"].strip()
-    except (ValueError, UnicodeDecodeError, RecursionError):
-        return JsonResponse({"error": "Invalid request body."}, status=400)
+    user_message, err_resp = _parse_message_body(request)
+    if err_resp is not None:
+        return err_resp
 
-    if not user_message:
-        return JsonResponse({"error": "Message cannot be empty."}, status=400)
-
-    if len(user_message) > _MAX_MSG_LEN:
-        return JsonResponse({"error": f"Message too long (max {_MAX_MSG_LEN} characters)."}, status=400)
-
-    api_key = getattr(settings, "GROQ_API_KEY", "").strip()
-    if not api_key:
+    if not is_configured():
         return JsonResponse({
             "error": "The AI assistant is temporarily unavailable. Please try again later."
         }, status=503)
 
     history = request.session.get(_SESSION_KEY, [])
     try:
-        from groq import Groq
-        messages = ([{"role": "system", "content": _build_system_prompt(request.user)}]
-                    + history + [{"role": "user", "content": user_message}])
-        with Groq(api_key=api_key, timeout=settings.GROQ_TIMEOUT_SECONDS, max_retries=0) as client:
-            completion = client.chat.completions.create(
-                model=settings.GROQ_MODEL, messages=messages, max_tokens=600, temperature=0.7,
-            )
-        reply = completion.choices[0].message.content.strip()
-        if not reply or len(reply) > 12000:
-            raise ValueError("Invalid AI reply")
+        system_prompt = _build_system_prompt(request.user)
+        messages_payload = (
+            [{"role": "system", "content": system_prompt}]
+            + history
+            + [{"role": "user", "content": user_message}]
+        )
+        reply, usage = complete_chat(messages_payload)
     except Exception as e:
         logger.warning("Chat service request failed (%s)", type(e).__name__)
         return JsonResponse({"error": "The AI service could not respond. Please try again later."}, status=502)
 
-    history.append({"role": "user",      "content": user_message})
+    # Persist to DB thread and mirror session history for backward compatibility.
+    with transaction.atomic():
+        thread = _get_or_create_default_thread(request.user)
+        is_first = not thread.messages.exists()
+        ChatMessage.objects.create(thread=thread, role=ChatMessage.Role.USER, content=user_message)
+        ChatMessage.objects.create(
+            thread=thread,
+            role=ChatMessage.Role.ASSISTANT,
+            content=reply,
+            model_name=usage.get("model", ""),
+            prompt_tokens=usage.get("prompt_tokens"),
+            completion_tokens=usage.get("completion_tokens"),
+        )
+        new_title = _auto_title(user_message) if (is_first and thread.title == "Career coaching") else thread.title
+        ChatThread.objects.filter(pk=thread.pk).update(title=new_title, updated_at=timezone.now())
+
+    history.append({"role": "user", "content": user_message})
     history.append({"role": "assistant", "content": reply})
     if len(history) > _MAX_HISTORY:
         history = history[-_MAX_HISTORY:]
