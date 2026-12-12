@@ -19,6 +19,11 @@ class DashboardTests(UserDataTestCase):
         self.assertTrue(response.context["has_assessment"])
         self.assertContains(response, "/assessment/retake/")
         self.assertContains(response, "/chat/")
+        self.assertContains(response, "/recommendations/explore/")
+        self.assertContains(response, "/roadmap/")
+        self.assertNotContains(response, "FYP PROJECT")
+        self.assertNotContains(response, "cdn.jsdelivr.net")
+        self.assertNotContains(response, "fonts.googleapis.com")
 
     @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"], SECURE_SSL_REDIRECT=True,
                        SESSION_COOKIE_SECURE=True, CSRF_COOKIE_SECURE=True, SECURE_HSTS_SECONDS=3600)
