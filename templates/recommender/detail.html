@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ career.title|capfirst }} · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / CAREER DETAIL{% endblock %}
+{% block page_title %}{{ career.title|capfirst }}{% endblock %}
+
+{% block extra_css %}
+.skill-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.skill-tag { font-size: 12px; padding: 4px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--paper-2); color: var(--ink); }
+.skill-tag.ok { background: #e8f2ec; color: var(--moss-deep); border-color: #9fceb0; font-weight: 500; }
+.skill-tag.gap { background: #fdf0ed; color: var(--clay); border-color: #e8c0b4; font-weight: 500; }
+.score-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+@media (max-width: 700px) { .score-grid { grid-template-columns: repeat(2, 1fr); } }
+.sc-box { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px; text-align: center; }
+.sc-box b { display: block; font-size: 22px; color: var(--moss-deep); }
+.sc-box span { font-size: 11px; color: var(--muted); }
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px">
+  <div style="font-size:13.5px;color:var(--muted)">
+    {{ career.industry }}{% if career.enrichment.family %} · {{ career.enrichment.family.name }}{% endif %}
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <form method="post" action="{% url 'recommender:toggle_bookmark' career.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button type="submit" class="a-btn a-btn-ghost" style="font-size:13px;padding:8px 14px">
+        {% if is_saved %}Saved ★{% else %}Save career ☆{% endif %}
+      </button>
+    </form>
+    <a href="/chat/?career={{ career.pk }}" class="a-btn a-btn-ghost" style="font-size:13px;padding:8px 14px">Ask Coach</a>
+    <a href="{% url 'roadmap:roadmap' career.pk %}" class="a-btn a-btn-green" style="font-size:13px;padding:8px 16px">View / Build Roadmap</a>
+  </div>
+</div>
+
+{% if scored %}
+<div class="a-panel">
+  <div class="score-grid">
+    <div class="sc-box"><b>{{ scored.final_score }}</b><span>Overall points / 100</span></div>
+    <div class="sc-box"><b>{% if scored.components.interest.available %}{{ scored.interest_pct }}{% else %}N/A{% endif %}</b><span>Interest / 100</span></div>
+    <div class="sc-box"><b>{% if scored.components.skill.available %}{{ scored.skill_pct }}{% else %}N/A{% endif %}</b><span>Skill / 100</span></div>
+    <div class="sc-box"><b>{% if scored.components.background.available %}{{ scored.background_pct }}{% else %}N/A{% endif %}</b><span>Background / 100</span></div>
+  </div>
+  <p style="font-size:13.5px;color:var(--ink);margin:0 0 8px">{{ scored.why }}</p>
+  <p style="font-size:12px;color:var(--muted);margin:0">Ranking points reflect available evidence and are not career-success probabilities.</p>
+</div>
+{% else %}
+<div class="a-alert info">
+  <span>Complete your <a href="{% url 'assessment:start' %}" style="font-weight:600;text-decoration:underline">career assessment</a> to see your personalised fit score for this role.</span>
+</div>
+{% endif %}
+
+<div class="a-panel">
+  <h3 style="font-size:17px;margin-top:0">About this career</h3>
+  <p style="font-size:14px;color:var(--muted);line-height:1.65;margin:0">
+    {{ career.description|default:career.summary|default:"No detailed description recorded yet." }}
+  </p>
+</div>
+
+{% if scored %}
+<div class="a-panel">
+  <h3 style="font-size:17px;margin-top:0">Your skill alignment</h3>
+  <h4 style="font-size:13px;color:var(--moss-deep);margin:12px 0 8px">Matched skills ({{ scored.matched_skills|length }})</h4>
+  {% if scored.matched_skills %}
+  <div class="skill-tags" style="margin-bottom:16px">
+    {% for ms in scored.matched_skills %}
+      <span class="skill-tag ok">
+        {{ ms.name }}{% if 'resume_confirmed' in ms.sources %} · Resume{% endif %}{% if 'self_report' in ms.sources and ms.self_reported_rating %} ({{ ms.self_reported_rating }}/5){% endif %}
+      </span>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="font-size:13px;color:var(--muted)">No canonical skills matched yet.</p>
+  {% endif %}
+
+  <h4 style="font-size:13px;color:var(--clay);margin:14px 0 8px">Related skills to confirm or explore ({{ scored.opportunities|length }})</h4>
+  <div class="skill-tags">
+    {% for opp in scored.opportunities|slice:":30" %}
+      <span class="skill-tag gap">{{ opp.name }}</span>
+    {% empty %}
+      <span class="skill-tag ok">No unreported related skills listed.</span>
+    {% endfor %}
+  </div>
+</div>
+{% elif skills %}
+<div class="a-panel">
+  <h3 style="font-size:17px;margin-top:0">Catalog skills ({{ skills|length }})</h3>
+  <div class="skill-tags">
+    {% for cs in skills|slice:":40" %}
+      <span class="skill-tag">{{ cs.skill.name }}</span>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<p><a href="{% url 'recommender:explore' %}" class="sec-link">← Back to Explore Careers</a></p>
+{% endblock %}

@@ -200,3 +200,21 @@ class CachedRecommendation(models.Model):
 
     def __str__(self):
         return f"CachedRecommendation({self.user.username}, {self.computed_at:%Y-%m-%d %H:%M})"
+
+
+class SavedCareer(models.Model):
+    """User-bookmarked careers for exploration and side-by-side comparison."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="saved_careers")
+    career = models.ForeignKey(Career, on_delete=models.CASCADE, related_name="saved_by")
+    notes = models.CharField(max_length=300, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "career"], name="unique_saved_career_per_user"),
+        ]
+
+    def __str__(self):
+        return f"SavedCareer({self.user.username} -> {self.career.title})"

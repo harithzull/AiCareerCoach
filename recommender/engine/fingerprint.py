@@ -35,11 +35,17 @@ def input_signature(user):
                 artifacts[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
             except FileNotFoundError:
                 artifacts[path.name] = 'missing'
-    payload = {'schema': 2, 'user': user.pk, 'response': inputs,
-               'profile': UserProfile.objects.filter(user=user).values('field_of_study', 'experience_level').first(),
+    from resume.services.evidence import active_resume_evidence
+    resume_evidence = active_resume_evidence(user)
+    payload = {'schema': 3, 'user': user.pk, 'response': inputs,
+               'profile': UserProfile.objects.filter(user=user).values(
+                   'field_of_study', 'experience_level', 'career_stage',
+                   'current_role', 'ignore_past_degree_in_matching', 'active_resume_id',
+               ).first(),
+               'resume_evidence': resume_evidence.as_fingerprint_payload() if resume_evidence else None,
                'config': config.as_dict(), 'legacy_threshold': settings.SIMILARITY_THRESHOLD,
                'model': str(settings.EMBEDDING_MODEL_PATH), 'artifacts': artifacts,
                # Full content: low-frequency catalog edits have no timestamp fields.
-               'catalog': {model._meta.model_name: list(model.objects.order_by('pk').values())
+               'catalog': {model._meta.model_name: list(model.objects.order_by('pk').values_list())
                            for model in (Career, Skill, CareerSkill, SkillAlias, CareerEnrichment)}}
     return digest(payload)

@@ -47,7 +47,7 @@ def check_recommendations(rows, career_ids):
         require(not skills['verified_proficiency_gaps'], 'Unverified proficiency gap claim')
         matched = skills['matched_skills']
         require(len({m['skill_id'] for m in matched}) == len(matched), 'Duplicate confirmed skills')
-        require(all(m['method'] in ('canonical', 'reviewed_alias') and m['proficiency_verified'] is False for m in matched), 'Semantic/unverified proficiency counted as confirmed')
+        require(all(m['method'] in ('canonical', 'reviewed_alias', 'resume_canonical') and m['proficiency_verified'] is False for m in matched), 'Semantic/unverified proficiency counted as confirmed')
         require(all(not m['semantic']['counted_in_score'] for m in skills['potential_matches']), 'Semantic proposal contributes to score')
         require(all(o['classification'] in ('not_reported', 'potential_semantic_match') and o['proficiency_requirement'] == 'unknown' for o in row['opportunities']), 'Unsupported gap classification')
         explanation = row['explanation']
@@ -55,7 +55,7 @@ def check_recommendations(rows, career_ids):
         require(bool(explanation['summary']) and 'not a probability' in explanation['score_meaning'], 'Missing explanation/score caveat')
         require(all(m['name'] in explanation['summary'] for m in matched), 'Matched skill absent from explanation')
         require(not row['riasec']['available'] or row['riasec']['method'] in explanation['summary'], 'Missing interest method in explanation')
-        require(len(row['input_signature']) == 64 and row['algorithm_version'] == 'careercoach-explainable-v2.0', 'Missing version/signature')
+        require(len(row['input_signature']) == 64 and row['algorithm_version'].startswith('careercoach-explainable-v2'), 'Missing version/signature')
 
 
 def monotonicity_checks(items, bank_version):

@@ -265,7 +265,7 @@ class EngineTests(TestCase):
         self.assertEqual(row['career'].title, 'Synthetic Software')
         self.assertEqual(row['final_score'], round(100*(.75*.45 + 1*.4 + 1*.15), 1))
         self.assertAlmostEqual(sum(c['contribution_points'] for c in row['components'].values()), 88.75)
-        self.assertEqual(row['algorithm_version'], 'careercoach-explainable-v2.0')
+        self.assertEqual(row['algorithm_version'], 'careercoach-explainable-v2.1')
         self.assertEqual(row['riasec']['method'], 'industry_fallback')
         self.assertIn('Python', row['why'])
         self.assertNotIn('Design', row['why'])

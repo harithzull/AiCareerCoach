@@ -22,7 +22,7 @@ FIXED_TIME = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 def execute(*, count=100, mode='both', seed=42, progress=lambda text: None):
     require_isolation()
-    require(configuration().version == 'careercoach-explainable-v2.0' and not configuration().semantic_enabled,
+    require(configuration().version.startswith('careercoach-explainable-v2') and not configuration().semantic_enabled,
             'Simulation requires v2 exact-only configuration')
     require(not User.objects.exists(), 'Simulation destination contains preexisting users')
     bank = QuestionBank.objects.get(status='active')

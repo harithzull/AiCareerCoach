@@ -41,18 +41,40 @@
 {% endblock %}
 
 {% block content %}
-<p style="color:var(--muted);font-size:14px;margin-bottom:24px">
-  Your top matches combine interest, skill coverage, and education context using the configured weights.
-  Ranking points are not probabilities of career success.
-  Retake the assessment any time using the button below.
-</p>
-<p><a href="{% url 'recommender:history' %}">Recommendation history</a></p>
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px">
+  <p style="color:var(--muted);font-size:14px;margin:0;max-width:60ch">
+    Your top matches combine interest, skill coverage, and background context using the configured weights.
+    Ranking points are not probabilities of career success.
+  </p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a href="{% url 'recommender:explore' %}" class="a-btn a-btn-ghost" style="font-size:12.5px;padding:7px 14px">Explore all careers</a>
+    <a href="{% url 'recommender:compare' %}{% if recommendations|length >= 2 %}?ids={{ recommendations.0.career.pk }},{{ recommendations.1.career.pk }}{% endif %}" class="a-btn a-btn-ghost" style="font-size:12.5px;padding:7px 14px">Compare top matches</a>
+    <a href="{% url 'recommender:history' %}" class="a-btn a-btn-ghost" style="font-size:12.5px;padding:7px 14px">History</a>
+  </div>
+</div>
+
+{% if resume_evidence and resume_evidence.skills %}
+<div class="a-alert info" style="margin-bottom:20px">
+  <span>Including <strong>{{ resume_evidence.skills|length }}</strong> confirmed skill{{ resume_evidence.skills|length|pluralize }} from active resume <strong>{{ resume_evidence.filename }}</strong>.</span>
+</div>
+{% endif %}
 
 <div class="match-grid">
 {% for rec in recommendations %}
 <div class="match">
-  <div class="mrank">MATCH {{ forloop.counter|stringformat:"02d" }}</div>
-  <h3>{{ rec.career.title }}</h3>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+    <div>
+      <div class="mrank">MATCH {{ forloop.counter|stringformat:"02d" }}</div>
+      <h3><a href="{% url 'recommender:career_detail' rec.career.pk %}" style="text-decoration:none">{{ rec.career.title }}</a></h3>
+    </div>
+    <form method="post" action="{% url 'recommender:toggle_bookmark' rec.career.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" class="a-btn a-btn-ghost" style="font-size:11.5px;padding:4px 10px">
+        {% if rec.career.pk in saved_ids %}Saved ★{% else %}Save ☆{% endif %}
+      </button>
+    </form>
+  </div>
   <div class="mfield">
     {{ rec.career.industry }}
     {% if rec.career.work_environment %}
@@ -72,6 +94,18 @@
   </div>
 
   <div class="why-line">{{ rec.why }}</div>
+  {% if rec.matched_skills %}
+  <div style="margin-bottom:10px">
+    <div style="font-size:11.5px;font-weight:600;color:var(--moss-deep);margin-bottom:5px">Matched skills ({{ rec.matched_skills|length }})</div>
+    <div class="skill-tags">
+      {% for ms in rec.matched_skills|slice:":8" %}
+        <span class="skill-tag ok">
+          {{ ms.name }}{% if 'resume_confirmed' in ms.sources %} · Resume{% endif %}
+        </span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
   {% if rec.explanation %}
   <details><summary>Scoring evidence · {{ rec.algorithm_version }}</summary>
     <p>{{ rec.riasec.note }}</p>
@@ -100,14 +134,13 @@
   {% endif %}
 
   <div class="match-foot">
+    <a href="{% url 'recommender:career_detail' rec.career.pk %}" class="a-btn a-btn-ghost" style="font-size:12.5px;padding:7px 14px">Details</a>
     <a href="https://www.linkedin.com/jobs/search/?keywords={{ rec.career.title|urlencode }}"
        target="_blank" rel="noopener noreferrer"
        class="a-btn a-btn-ghost" style="font-size:12.5px;padding:7px 14px">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2zM4 6a2 2 0 100-4 2 2 0 000 4z"/></svg>
       LinkedIn
     </a>
     <a href="/roadmap/{{ rec.career.pk }}/" class="a-btn a-btn-green" style="font-size:12.5px;padding:7px 14px">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-12M5 6h.01M19 18h.01"/><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/></svg>
       Roadmap
     </a>
   </div>

@@ -6,14 +6,17 @@ from recommender.models import Skill, SkillAlias
 from recommender.normalization import normalize_label
 
 
-def reported_skills(response, config):
+def reported_skills(response, config, resume_evidence=None):
     canonical = defaultdict(list)
+    by_pk = {}
     for skill in Skill.objects.all().order_by('pk'):
         canonical[normalize_label(skill.name)].append(skill)
+        by_pk[skill.pk] = skill
     resolved = {key: values[0] for key, values in canonical.items() if len(values) == 1}
     for alias in SkillAlias.objects.select_related('skill').filter(kind='exact', review_status='reviewed').order_by('pk'):
         if isinstance(alias.review_metadata, dict) and alias.review_metadata.get('evidence') and alias.normalized_name not in canonical:
             resolved[alias.normalized_name] = alias.skill
+
     tokens = [(rating.skill_name, rating.rating) for rating in response.skill_ratings.all()]
     # Apply the same bounded input budget to old/free-text reports; do not build
     # arbitrarily large embedding batches from historic unvalidated rows.
@@ -25,14 +28,65 @@ def reported_skills(response, config):
             continue
         skill = resolved.get(key)
         identity = ('canonical', skill.pk) if skill else ('unresolved', key)
-        row = deduplicated.setdefault(identity, {'skill_id': skill.pk if skill else None,
-                                                 'name': skill.name if skill else text[:255].strip(),
-                                                 'rating': None, 'method': 'canonical' if key in canonical and skill else 'reviewed_alias' if skill else 'unresolved'})
+        row = deduplicated.setdefault(identity, {
+            'skill_id': skill.pk if skill else None,
+            'name': skill.name if skill else text[:255].strip(),
+            'rating': None,
+            'method': 'canonical' if key in canonical and skill else 'reviewed_alias' if skill else 'unresolved',
+            'sources': ['self_report'],
+        })
         if isinstance(rating, int) and not isinstance(rating, bool) and 1 <= rating <= 5:
             row['rating'] = max(row['rating'] or 0, rating)
-    ordered = sorted(deduplicated.values(), key=lambda r: (r['skill_id'] is None, normalize_label(r['name']), r['skill_id'] or 0))
-    return {'items': ordered[:config.max_reported_skills], 'truncated': len(ordered) > config.max_reported_skills,
-            'has_reports': bool(ordered), 'limit': config.max_reported_skills}
+
+    ordered_self = sorted(
+        deduplicated.values(),
+        key=lambda r: (r['skill_id'] is None, normalize_label(r['name']), r['skill_id'] or 0),
+    )
+    truncated = len(ordered_self) > config.max_reported_skills
+    merged = {
+        (('canonical', r['skill_id']) if r['skill_id'] is not None else ('unresolved', normalize_label(r['name']))): r
+        for r in ordered_self[:config.max_reported_skills]
+    }
+
+    resume_count = 0
+    resume_truncated = False
+    if resume_evidence and getattr(resume_evidence, 'skills', None):
+        max_resume = getattr(config, 'max_resume_skills', 50)
+        for rs in resume_evidence.skills:
+            skill = by_pk.get(rs.skill_id) if rs.skill_id is not None else None
+            key = normalize_label((rs.name or '')[:255])
+            if skill is None and key:
+                skill = resolved.get(key)
+            if not key and skill is None:
+                continue
+            identity = ('canonical', skill.pk) if skill else ('unresolved', key)
+            if identity in merged:
+                if 'resume_confirmed' not in merged[identity]['sources']:
+                    merged[identity]['sources'] = list(merged[identity]['sources']) + ['resume_confirmed']
+            else:
+                if resume_count >= max_resume:
+                    resume_truncated = True
+                    continue
+                merged[identity] = {
+                    'skill_id': skill.pk if skill else None,
+                    'name': skill.name if skill else rs.name[:255].strip(),
+                    'rating': None,
+                    'method': 'resume_canonical' if skill else 'resume_unmatched',
+                    'sources': ['resume_confirmed'],
+                }
+                resume_count += 1
+
+    ordered = sorted(
+        merged.values(),
+        key=lambda r: (r['skill_id'] is None, normalize_label(r['name']), r['skill_id'] or 0),
+    )
+    return {
+        'items': ordered,
+        'truncated': truncated or resume_truncated,
+        'has_reports': bool(ordered),
+        'limit': config.max_reported_skills,
+        'resume_skill_count': sum(1 for r in ordered if 'resume_confirmed' in r.get('sources', ())),
+    }
 
 
 def semantic_candidates(reports, config):
@@ -84,6 +138,7 @@ def alignment(reports, career, semantic=None, semantic_status='disabled'):
         if skill.pk in by_id:
             report = by_id[skill.pk]
             matches.append(dict(base, method=report['method'], self_reported_rating=report['rating'],
+                                sources=list(report.get('sources', ['self_report'])),
                                 proficiency_verified=False))
         else:
             proposal = (semantic or {}).get(skill.name)
