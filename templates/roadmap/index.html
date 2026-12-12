@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}My Learning Paths · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / LEARNING PATHS{% endblock %}
+{% block page_title %}My learning paths{% endblock %}
+
+{% block extra_css %}
+.lp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+@media (max-width: 720px) { .lp-grid { grid-template-columns: 1fr; } }
+.lp-card {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--r);
+  padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+}
+.lp-bar { height: 7px; border-radius: 99px; background: var(--paper-2); overflow: hidden; margin: 8px 0; }
+.lp-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--moss-deep), var(--moss)); }
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:22px">
+  <p style="color:var(--muted);font-size:14px;margin:0">
+    Track your active career roadmaps, attach portfolio links, and adapt plans as your skills grow.
+  </p>
+  <a href="{% url 'recommender:results' %}" class="a-btn a-btn-ghost" style="font-size:13px;padding:8px 14px">Pick another career →</a>
+</div>
+
+{% if cards %}
+<div class="lp-grid">
+  {% for item in cards %}
+  <div class="lp-card">
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">{{ item.plan.career.industry }} · Rev {{ item.plan.revision }}</span>
+        <span style="font-size:12px;font-weight:700;color:var(--moss-deep)">{{ item.progress_pct }}%</span>
+      </div>
+      <h3 style="font-size:18px;margin:0 0 4px">{{ item.plan.title }}</h3>
+      <div class="lp-bar"><div class="lp-fill" style="width:{{ item.progress_pct }}%"></div></div>
+      <div style="font-size:12.5px;color:var(--muted)">
+        {{ item.done }}/{{ item.total }} steps completed{% if item.plan.weekly_hours %} · {{ item.plan.weekly_hours }} hrs/wk{% endif %}{% if item.archived_count %} · {{ item.archived_count }} archived rev{{ item.archived_count|pluralize }}{% endif %}
+      </div>
+      {% if item.next_step %}
+      <div style="margin-top:10px;padding:9px 12px;border-radius:8px;background:var(--paper);font-size:12.5px">
+        <strong style="color:var(--moss-deep)">Next up:</strong> {{ item.next_step.title }}
+      </div>
+      {% endif %}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="{% url 'roadmap:roadmap' item.plan.career.pk %}" class="a-btn a-btn-green" style="font-size:13px;padding:7px 14px">Open roadmap</a>
+      <a href="/chat/?career={{ item.plan.career.pk }}" class="a-btn a-btn-ghost" style="font-size:13px;padding:7px 14px">Ask Coach</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="a-panel">
+  <h3 style="margin-top:0;font-size:17px">No learning paths yet</h3>
+  <p style="font-size:14px;color:var(--muted);margin-bottom:16px">Open any Career Match or Explore Career card and select <strong>Roadmap</strong> to generate a personalised step-by-step plan.</p>
+  <a href="{% url 'recommender:results' %}" class="a-btn a-btn-green">View Career Matches</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}{{ roadmap_title }} · FYP{% endblock %}
-{% block page_crumb %}FYP / LEARNING PATH{% endblock %}
+{% block title %}{{ roadmap_title }} · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / LEARNING PATH{% endblock %}
 {% block page_title %}{{ roadmap_title }}{% endblock %}
 
 {% block extra_css %}
@@ -73,7 +73,15 @@
 {% endblock %}
 
 {% block content %}
-{% if older_assessment %}<p class="a-alert" role="status">This saved plan predates your current interest assessment. Its steps and your progress have been preserved; review it alongside your latest results.</p>{% endif %}
+{% if older_assessment %}
+<div class="a-alert warn" role="status" style="justify-content:space-between;flex-wrap:wrap">
+  <span>This saved plan (Revision {{ saved.revision }}) predates your latest assessment. Your progress is preserved — you can regenerate to adapt it.</span>
+  <form method="post" action="{% url 'roadmap:regenerate' career.pk %}" style="margin:0">
+    {% csrf_token %}
+    <button type="submit" class="a-btn a-btn-green" style="font-size:12.5px;padding:6px 12px">Regenerate plan</button>
+  </form>
+</div>
+{% endif %}
 {% if progress_pct == 100 %}
 <div class="a-alert ok" style="margin-bottom:24px">
   <i class="bi bi-trophy-fill"></i>
@@ -82,18 +90,20 @@
 {% endif %}
 
 <div class="road-meta">
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
     <span class="road-badge">{{ career.industry }}</span>
-    {% if career.work_environment %}<span class="road-badge">{{ career.work_environment }}</span>{% endif %}
+    <span class="road-badge">Rev {{ saved.revision }} · {{ saved.get_generation_source_display }}</span>
+    {% if saved.weekly_hours %}<span class="road-badge">{{ saved.weekly_hours }} hrs/week</span>{% endif %}
+    <a href="{% url 'roadmap:index' %}" class="sec-link" style="margin-left:6px">All learning paths</a>
   </div>
   <div style="text-align:right">
-    <div class="road-pct">{{ done }}/{{ total }} steps</div>
-    <div style="font-size:12px;color:var(--muted)">{{ progress_pct }}% complete</div>
+    <div class="road-pct" id="road-pct-label">{{ done }}/{{ total }} steps</div>
+    <div style="font-size:12px;color:var(--muted)" id="road-pct-sub">{{ progress_pct }}% complete</div>
   </div>
 </div>
 
 <div class="prog-bar">
-  <div class="prog-fill" style="width:{{ progress_pct }}%"></div>
+  <div class="prog-fill" id="road-prog-fill" style="width:{{ progress_pct }}%"></div>
 </div>
 
 {% if overview %}
@@ -165,6 +175,35 @@
             </div>
             {% endif %}
 
+            {% if item.progress and item.progress.evidence_url %}
+            <div style="margin-top:10px;font-size:12.5px">
+              <strong style="color:var(--moss-deep)">Proof of work:</strong>
+              <a href="{{ item.progress.evidence_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">{{ item.progress.evidence_url }}</a>
+            </div>
+            {% endif %}
+            {% if item.progress and item.progress.notes %}
+            <div style="margin-top:4px;font-size:12.5px;color:var(--muted)">Notes: {{ item.progress.notes }}</div>
+            {% endif %}
+
+            <div style="margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+              <a href="/chat/?career={{ career.pk }}&prompt={{ 'Help me get started on step: '|add:s.title|urlencode }}" class="sec-link" style="font-size:12px">Ask Coach about this step →</a>
+              <button type="button" class="sec-link step-note-toggle" data-step="{{ s.index }}" style="background:none;border:none;padding:0;cursor:pointer;font-size:12px">
+                {% if item.progress and item.progress.evidence_url or item.progress and item.progress.notes %}Edit proof &amp; notes{% else %}+ Add proof link / notes{% endif %}
+              </button>
+            </div>
+            <div id="proof-box-{{ s.index }}" style="display:none;margin-top:10px;padding:12px;border-radius:8px;background:var(--paper);border:1px solid var(--line)">
+              <div style="margin-bottom:8px">
+                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:4px">Proof-of-work URL (GitHub repo, portfolio, certificate)</label>
+                <input type="url" class="proof-url-input" data-step="{{ s.index }}" value="{{ item.progress.evidence_url|default:'' }}" placeholder="https://github.com/..." style="width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:12.5px" />
+              </div>
+              <div style="margin-bottom:8px">
+                <label style="display:block;font-size:11.5px;font-weight:600;margin-bottom:4px">Reflection / notes</label>
+                <textarea class="proof-notes-input" data-step="{{ s.index }}" rows="2" maxlength="1000" placeholder="What did you build or learn?" style="width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:12.5px">{{ item.progress.notes|default:'' }}</textarea>
+              </div>
+              <button type="button" class="a-btn a-btn-green save-proof-btn" data-step="{{ s.index }}" style="font-size:12px;padding:6px 12px">Save step details</button>
+              <span class="proof-status" id="proof-status-{{ s.index }}" style="font-size:12px;color:var(--muted);margin-left:8px"></span>
+            </div>
+
           </div>
         </div>
       </div>
@@ -175,9 +214,29 @@
 
   <div class="road-actions">
     <a href="/recommendations/" class="a-btn a-btn-ghost">← Back to matches</a>
-    <button type="submit" class="a-btn a-btn-green">Save progress</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="submit" class="a-btn a-btn-green">Save progress</button>
+    </div>
   </div>
 </form>
+
+<div style="display:flex;justify-content:flex-end;margin-top:12px">
+  <form method="post" action="{% url 'roadmap:regenerate' career.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="a-btn a-btn-ghost" style="font-size:12.5px;padding:7px 14px">Regenerate roadmap (archives current revision)</button>
+  </form>
+</div>
+
+{% if archived_revisions %}
+<details class="a-panel" style="margin-top:20px">
+  <summary style="cursor:pointer;font-weight:600;font-size:14px">Previous roadmap revisions ({{ archived_revisions|length }})</summary>
+  <ul style="margin:12px 0 0;padding-left:18px;font-size:13px;color:var(--muted)">
+    {% for rev in archived_revisions %}
+      <li>Revision {{ rev.revision }} · {{ rev.title }} · {{ rev.get_generation_source_display }} ({{ rev.created_at|date:"Y-m-d H:i" }})</li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
 
 <div class="reeval-banner">
   <p>
@@ -197,27 +256,76 @@
 {% endif %}
 
 <script>
-document.querySelectorAll('.stop-check input').forEach(function(cb) {
-  cb.addEventListener('change', function() {
-    var stop = this.closest('.stop');
-    stop.classList.toggle('done', this.checked);
-    var node = stop.querySelector('.node');
-    var badge = stop.querySelector('.done-badge');
-    if (this.checked) {
-      node.innerHTML = '<i class="bi bi-check-lg" style="font-size:.85rem"></i>';
-      if (!badge) {
-        var tagsEl = stop.querySelector('.stop-tags');
-        var b = document.createElement('span');
-        b.className = 'done-badge';
-        b.textContent = 'Done ✓';
-        tagsEl.appendChild(b);
+(function () {
+  var CSRF = "{{ csrf_token }}";
+  var CAREER_ID = "{{ career.pk }}";
+
+  function syncStep(stepIndex, done, url, notes, statusEl) {
+    return fetch("/roadmap/" + CAREER_ID + "/step/" + stepIndex + "/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+      body: JSON.stringify({ done: done, evidence_url: url || "", notes: notes || "" }),
+    })
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+    .then(function (res) {
+      if (res.ok && res.data.ok) {
+        var lbl = document.getElementById("road-pct-label");
+        var sub = document.getElementById("road-pct-sub");
+        var fill = document.getElementById("road-prog-fill");
+        if (lbl) lbl.textContent = res.data.done_count + "/" + res.data.total + " steps";
+        if (sub) sub.textContent = res.data.progress_pct + "% complete";
+        if (fill) fill.style.width = res.data.progress_pct + "%";
+        if (statusEl) statusEl.textContent = "Saved!";
+      } else if (statusEl) {
+        statusEl.textContent = res.data.error || "Could not save.";
       }
-    } else {
-      var stepNum = parseInt(this.name.replace('step_', '')) + 1;
-      node.textContent = stepNum;
-      if (badge) badge.remove();
-    }
+    });
+  }
+
+  document.querySelectorAll('.stop-check input').forEach(function(cb) {
+    cb.addEventListener('change', function() {
+      var stop = this.closest('.stop');
+      stop.classList.toggle('done', this.checked);
+      var node = stop.querySelector('.node');
+      var badge = stop.querySelector('.done-badge');
+      var stepIdx = parseInt(this.name.replace('step_', ''), 10);
+      if (this.checked) {
+        node.innerHTML = '<i class="bi bi-check-lg" style="font-size:.85rem"></i>';
+        if (!badge) {
+          var tagsEl = stop.querySelector('.stop-tags');
+          var b = document.createElement('span');
+          b.className = 'done-badge';
+          b.textContent = 'Done ✓';
+          tagsEl.appendChild(b);
+        }
+      } else {
+        node.textContent = stepIdx + 1;
+        if (badge) badge.remove();
+      }
+      var urlEl = stop.querySelector('.proof-url-input');
+      var notesEl = stop.querySelector('.proof-notes-input');
+      syncStep(stepIdx, this.checked, urlEl ? urlEl.value : "", notesEl ? notesEl.value : "");
+    });
   });
-});
+
+  document.querySelectorAll('.step-note-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var box = document.getElementById('proof-box-' + this.dataset.step);
+      if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    });
+  });
+
+  document.querySelectorAll('.save-proof-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var stepIdx = parseInt(this.dataset.step, 10);
+      var cb = document.getElementById('step_' + stepIdx);
+      if (cb && !cb.checked) { cb.checked = true; cb.closest('.stop').classList.add('done'); }
+      var urlEl = document.querySelector('.proof-url-input[data-step="' + stepIdx + '"]');
+      var notesEl = document.querySelector('.proof-notes-input[data-step="' + stepIdx + '"]');
+      var statusEl = document.getElementById('proof-status-' + stepIdx);
+      syncStep(stepIdx, true, urlEl ? urlEl.value : "", notesEl ? notesEl.value : "", statusEl);
+    });
+  });
+})();
 </script>
 {% endblock %}

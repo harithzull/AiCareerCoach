@@ -321,35 +321,52 @@ def _steps_from_json(data: str) -> list[RoadmapStep]:
             for row in json.loads(data)]
 
 
-def get_or_create_roadmap(user, career: Career) -> tuple[list[RoadmapStep], str, str]:
+def get_or_create_roadmap(user, career: Career, *, regenerate: bool = False) -> tuple[list[RoadmapStep], str, str]:
     """
-    Return the user's saved roadmap for this career, generating and saving it
-    on first explicit generation. Reloads never re-hit the LLM. Assessment and
-    recommendation changes preserve saved plans and progress.
+    Return the user's active saved roadmap for this career, generating and saving
+    it on first explicit generation. When regenerate=True, archives the previous
+    active revision and creates revision N+1.
     """
-    from roadmap.models import SavedRoadmap
+    from django.db import transaction
+    from django.db.models import Max
+    from accounts.models import UserProfile
+    from roadmap.models import RoadmapProgress, SavedRoadmap
 
-    try:
-        saved = SavedRoadmap.objects.get(user=user, career=career)
-        return _steps_from_json(saved.steps_json), saved.title, saved.overview
-    except SavedRoadmap.DoesNotExist:
-        pass
-    except (json.JSONDecodeError, TypeError, ValueError, KeyError, AttributeError):
-        # Corrupt row — drop it and regenerate below.
-        SavedRoadmap.objects.filter(user=user, career=career).delete()
-        from roadmap.models import RoadmapProgress
-        RoadmapProgress.objects.filter(user=user, career=career).delete()
+    if not regenerate:
+        saved = SavedRoadmap.objects.filter(user=user, career=career, is_active=True).first()
+        if saved:
+            try:
+                return _steps_from_json(saved.steps_json), saved.title, saved.overview
+            except (json.JSONDecodeError, TypeError, ValueError, KeyError, AttributeError):
+                SavedRoadmap.objects.filter(pk=saved.pk).delete()
+                RoadmapProgress.objects.filter(user=user, career=career).delete()
 
-    steps, title, overview = generate_roadmap(user, career)
+    steps, title, overview, source = _generate_roadmap_with_source(user, career)
     if steps:
-        SavedRoadmap.objects.update_or_create(
-            user=user, career=career,
-            defaults={
-                "title":      title,
-                "overview":   overview,
-                "steps_json": _steps_to_json(steps),
-            },
-        )
+        profile = UserProfile.objects.filter(user=user).first()
+        with transaction.atomic():
+            max_rev = (
+                SavedRoadmap.objects.filter(user=user, career=career)
+                .aggregate(m=Max("revision"))["m"] or 0
+            )
+            SavedRoadmap.objects.filter(user=user, career=career, is_active=True).update(is_active=False)
+            if regenerate:
+                RoadmapProgress.objects.filter(user=user, career=career).delete()
+            SavedRoadmap.objects.create(
+                user=user,
+                career=career,
+                revision=max_rev + 1,
+                is_active=True,
+                generation_source=source,
+                weekly_hours=getattr(profile, "weekly_learning_hours", None),
+                context_snapshot={
+                    "career_stage": getattr(profile, "career_stage", ""),
+                    "engine": getattr(settings, "RECOMMENDATION_ENGINE", "v2"),
+                },
+                title=title,
+                overview=overview,
+                steps_json=_steps_to_json(steps),
+            )
     return steps, title, overview
 
 
@@ -358,42 +375,65 @@ def generate_roadmap(user, career: Career) -> tuple[list[RoadmapStep], str, str]
     Returns (steps, roadmap_title, overview).
     Falls back to rule-based steps if Groq is unavailable or fails.
     """
+    steps, title, overview, _ = _generate_roadmap_with_source(user, career)
+    return steps, title, overview
+
+
+def _generate_roadmap_with_source(user, career: Career) -> tuple[list[RoadmapStep], str, str, str]:
+    from accounts.models import UserProfile
+    from resume.services.evidence import active_resume_evidence
+
     try:
         response = UserResponse.objects.prefetch_related("skill_ratings").get(user=user)
     except UserResponse.DoesNotExist:
-        return [], career.title, ""
+        return [], career.title, "", "fallback"
 
-    if getattr(settings, 'RECOMMENDATION_ENGINE', 'legacy') == 'v2':
+    profile = UserProfile.objects.filter(user=user).first()
+    resume_evidence = active_resume_evidence(user)
+
+    if getattr(settings, 'RECOMMENDATION_ENGINE', 'v2') == 'v2':
         from recommender.engine.config import configuration
         from recommender.engine.skills import alignment, reported_skills
-        reports = reported_skills(response, configuration())
+        reports = reported_skills(response, configuration(), resume_evidence=resume_evidence)
         analysis = alignment(reports, career)
         missing_names = [row['name'] for row in analysis['opportunities']]
-        # New generation only; existing saved plans return before this branch.
-        # Do not feed legacy importance/core/proficiency assumptions to the LLM.
-        prompt = ('Create a learning exploration plan for ' + career.title + '.\n'
-                  'Self-reported skills: ' + ', '.join(r['name'] for r in reports['items']) + '.\n'
-                  'Education and experience context: ' + str(getattr(getattr(user, 'profile', None), 'field_of_study', 'Not reported')) + '; '
-                  + str(getattr(getattr(user, 'profile', None), 'experience_level', 'Not reported')) + '.\n'
-                  'Related skills not yet reported: ' + ', '.join(missing_names[:MAX_SKILL_STEPS]) + '.\n'
-                  'These are opportunities to confirm or explore, not verified deficiencies. '
-                  'Self-reported ratings are not verified proficiency; required proficiency and experience are unknown. '
-                  'Do not claim essential requirements or eligibility. '
-                  'Return JSON with roadmap_title, overview, steps. Each of 5 to 8 steps must include '
-                  'phase (Foundation, Skill Building, Practice, Portfolio or Career Prep), title, description, '
-                  'estimated_time, difficulty (Beginner, Intermediate or Advanced), deliverable, why_it_matters, search_keywords.')
+        prompt_lines = [
+            f'Create a personalized learning exploration plan for {career.title} ({career.industry}).',
+            'Skills from profile and confirmed resume: ' + (', '.join(r['name'] for r in reports['items']) or 'None reported') + '.',
+            'Career stage: ' + (profile.get_career_stage_display() if profile and profile.career_stage else 'Not specified') + '.',
+            'Current or recent role: ' + (profile.current_role if profile and profile.current_role else 'Not specified') + '.',
+            'Education and experience context: '
+            + (profile.field_of_study if profile and profile.field_of_study else 'Not reported') + '; '
+            + (profile.experience_level if profile and profile.experience_level else 'Not reported') + '.',
+        ]
+        if profile and profile.weekly_learning_hours:
+            prompt_lines.append(f'Weekly learning budget: {profile.weekly_learning_hours} hours/week. Pace estimated_time accordingly.')
+        if profile and profile.ai_resume_consent and resume_evidence and resume_evidence.has_confirmed_evidence:
+            prompt_lines.append('Confirmed resume background (avoid duplicating existing projects):')
+            prompt_lines.extend(resume_evidence.ai_summary_lines())
+        prompt_lines.extend([
+            'Related skills not yet reported: ' + (', '.join(missing_names[:MAX_SKILL_STEPS]) or 'None') + '.',
+            'These are opportunities to confirm or explore, not verified deficiencies. '
+            'Self-reported ratings are not verified proficiency; required proficiency and experience are unknown. '
+            'Do not claim essential requirements or eligibility.',
+            'Return JSON with roadmap_title, overview, steps. Each of 5 to 8 steps must include '
+            'phase (Foundation, Skill Building, Practice, Portfolio or Career Prep), title, description, '
+            'estimated_time, difficulty (Beginner, Intermediate or Advanced), deliverable, why_it_matters, search_keywords.',
+        ])
+        prompt = '\n'.join(prompt_lines)
     else:
         skill_texts = _user_skill_texts(response)
         _, missing_names = semantic_skill_match(skill_texts, career)
         prompt = _build_prompt(user, career, missing_names)
-    data   = _call_groq(prompt)
+
+    data = _call_groq(prompt)
 
     if data:
         try:
             steps = _steps_from_llm(data)
-            return steps, data.get("roadmap_title") or career.title, data.get("overview", "")
+            return steps, data.get("roadmap_title") or career.title, data.get("overview", ""), "llm"
         except (ValueError, TypeError):
             logger.warning("AI returned an invalid roadmap; using fallback")
 
-    steps = _fallback_steps(career, missing_names, exploration=getattr(settings, 'RECOMMENDATION_ENGINE', 'legacy') == 'v2')
-    return steps, f"Roadmap: {career.title}", ""
+    steps = _fallback_steps(career, missing_names, exploration=getattr(settings, 'RECOMMENDATION_ENGINE', 'v2') == 'v2')
+    return steps, f"Roadmap: {career.title}", "", "fallback"
