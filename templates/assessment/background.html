@@ -65,6 +65,12 @@
     {% endif %}
 
     <div class="bg-field">
+      <label for="{{ form.career_stage.id_for_label }}">{{ form.career_stage.label }}</label>
+      {{ form.career_stage }}
+      {{ form.career_stage.errors }}
+    </div>
+
+    <div class="bg-field">
       <label for="{{ form.field_of_study.id_for_label }}">{{ form.field_of_study.label }}</label>
       {{ form.field_of_study }}
       {{ form.field_of_study.errors }}
@@ -74,6 +80,12 @@
       <label for="{{ form.experience_level.id_for_label }}">{{ form.experience_level.label }}</label>
       {{ form.experience_level }}
       {{ form.experience_level.errors }}
+    </div>
+
+    <div class="bg-field">
+      <label for="{{ form.current_role.id_for_label }}">{{ form.current_role.label }}</label>
+      {{ form.current_role }}
+      {{ form.current_role.errors }}
     </div>
 
     <div class="d-flex justify-content-end mt-4">

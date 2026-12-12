@@ -50,9 +50,12 @@ def accept_document(user, upload):
 
 
 def delete_document(document):
+    owner = document.owner
     try:
         with transaction.atomic():
-            ResumeDocument.objects.select_for_update().get(pk=document.pk, owner=document.owner).delete()
+            ResumeDocument.objects.select_for_update().get(pk=document.pk, owner=owner).delete()
+            from recommender.cache import invalidate
+            invalidate(owner)
     except DatabaseError:
         # Filesystem deletion is not rollbackable. If SQL deletion rolled back,
         # retain the owner-visible row for retry and correct its download state.

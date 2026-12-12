@@ -1,30 +1,56 @@
 {% extends "base.html" %}
-{% block title %}My Profile · CareerCoach FYP{% endblock %}
-{% block page_crumb %}FYP / MY PROFILE{% endblock %}
+{% block title %}My Profile · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / MY PROFILE{% endblock %}
 {% block page_title %}My profile{% endblock %}
 
 {% block extra_css %}
-.profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 680px; }
+.profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 720px; }
 @media (max-width: 600px) { .profile-grid { grid-template-columns: 1fr; } }
 
-.p-field { margin-bottom: 22px; }
+.p-field { margin-bottom: 18px; }
+.p-field-full { grid-column: 1 / -1; }
 .p-label { display: block; font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 7px; }
-.p-select {
-  width: 100%; padding: 11px 14px; border: 1.5px solid var(--line);
+.p-select, .p-input {
+  width: 100%; padding: 10px 13px; border: 1.5px solid var(--line);
   border-radius: 10px; font-size: 14px; font-family: var(--body);
   background: var(--paper); color: var(--ink); outline: none;
-  transition: border-color .15s; cursor: pointer; appearance: auto;
+  transition: border-color .15s;
 }
-.p-select:focus { border-color: var(--moss); background: #fff; }
+.p-select:focus, .p-input:focus { border-color: var(--moss); background: #fff; }
+.p-check-row {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+}
+.p-check-row input[type=checkbox] { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--moss); flex-shrink: 0; }
 .p-error { font-size: 12px; color: var(--clay); margin-top: 5px; }
-.p-hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+.p-hint { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+.resume-pill {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  padding: 14px 18px; border-radius: 10px; background: var(--paper-2); border: 1px solid var(--line); margin-bottom: 22px;
+}
 {% endblock %}
 
 {% block content %}
-<div style="max-width:680px">
-  <p style="color:var(--muted);font-size:14px;margin-bottom:28px">
-    Used to personalise your career recommendations. Only needs to be set once.
+<div style="max-width:720px">
+  <p style="color:var(--muted);font-size:14px;margin-bottom:24px">
+    Tell us your career stage, background, and learning pace so Career Matches, Roadmaps, and Coach Chat adapt to where you are right now.
   </p>
+
+  {% if resume_summary %}
+  <div class="resume-pill">
+    <div>
+      <strong style="font-size:13.5px">Active guidance resume</strong>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:2px">
+        {% if resume_summary.has_active_resume %}
+          {{ resume_summary.active_document.original_filename }} · {{ resume_summary.confirmed_skill_count }} confirmed skill{{ resume_summary.confirmed_skill_count|pluralize }} synced
+        {% else %}
+          None activated yet — upload and review a resume to include verified skills in your matches.
+        {% endif %}
+      </div>
+    </div>
+    <a href="{% url 'resume:index' %}" class="a-btn a-btn-ghost" style="font-size:12.5px;padding:7px 14px">Manage resumes</a>
+  </div>
+  {% endif %}
 
   <div class="a-panel">
     <form method="post" novalidate>
@@ -32,23 +58,82 @@
       {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
       <div class="profile-grid">
-        {% for field in form %}
         <div class="p-field">
-          <label class="p-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-          <select class="p-select {% if field.errors %}is-invalid{% endif %}"
-                  name="{{ field.html_name }}" id="{{ field.id_for_label }}">
-            {% for val, label in field.field.choices %}
-              <option value="{{ val }}" {% if field.value == val %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-          {% if field.help_text %}<div class="p-hint">{{ field.help_text }}</div>{% endif %}
-          {% for error in field.errors %}<div class="p-error">{{ error }}</div>{% endfor %}
+          <label class="p-label" for="{{ form.career_stage.id_for_label }}">{{ form.career_stage.label }}</label>
+          {{ form.career_stage }}
+          {% for error in form.career_stage.errors %}<div class="p-error">{{ error }}</div>{% endfor %}
         </div>
-        {% endfor %}
+
+        <div class="p-field">
+          <label class="p-label" for="{{ form.experience_level.id_for_label }}">{{ form.experience_level.label }}</label>
+          {{ form.experience_level }}
+          {% for error in form.experience_level.errors %}<div class="p-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="p-field">
+          <label class="p-label" for="{{ form.field_of_study.id_for_label }}">{{ form.field_of_study.label }}</label>
+          {{ form.field_of_study }}
+          {% for error in form.field_of_study.errors %}<div class="p-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="p-field">
+          <label class="p-label" for="{{ form.current_role.id_for_label }}">{{ form.current_role.label }}</label>
+          {{ form.current_role }}
+          {% for error in form.current_role.errors %}<div class="p-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="p-field">
+          <label class="p-label" for="{{ form.preferred_work_mode.id_for_label }}">{{ form.preferred_work_mode.label }}</label>
+          {{ form.preferred_work_mode }}
+          {% for error in form.preferred_work_mode.errors %}<div class="p-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="p-field">
+          <label class="p-label" for="{{ form.weekly_learning_hours.id_for_label }}">{{ form.weekly_learning_hours.label }}</label>
+          {{ form.weekly_learning_hours }}
+          {% if form.weekly_learning_hours.help_text %}<div class="p-hint">{{ form.weekly_learning_hours.help_text }}</div>{% endif %}
+          {% for error in form.weekly_learning_hours.errors %}<div class="p-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="p-field p-field-full">
+          <label class="p-check-row" for="{{ form.ignore_past_degree_in_matching.id_for_label }}">
+            {{ form.ignore_past_degree_in_matching }}
+            <span>
+              <strong style="font-size:13.5px;display:block">{{ form.ignore_past_degree_in_matching.label }}</strong>
+              <span class="p-hint" style="display:block">{{ form.ignore_past_degree_in_matching.help_text }}</span>
+            </span>
+          </label>
+          {% for error in form.ignore_past_degree_in_matching.errors %}<div class="p-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="p-field p-field-full">
+          <label class="p-check-row" for="{{ form.ai_resume_consent.id_for_label }}">
+            {{ form.ai_resume_consent }}
+            <span>
+              <strong style="font-size:13.5px;display:block">{{ form.ai_resume_consent.label }}</strong>
+              <span class="p-hint" style="display:block">{{ form.ai_resume_consent.help_text }}</span>
+            </span>
+          </label>
+          {% for error in form.ai_resume_consent.errors %}<div class="p-error">{{ error }}</div>{% endfor %}
+        </div>
       </div>
 
       <button type="submit" class="a-btn a-btn-green">Save profile</button>
     </form>
   </div>
 </div>
+
+<script>
+(function () {
+  var stage = document.getElementById("{{ form.career_stage.id_for_label }}");
+  var ignoreDegree = document.getElementById("{{ form.ignore_past_degree_in_matching.id_for_label }}");
+  if (stage && ignoreDegree) {
+    stage.addEventListener("change", function () {
+      if (stage.value === "career_changer") {
+        ignoreDegree.checked = true;
+      }
+    });
+  }
+})();
+</script>
 {% endblock %}

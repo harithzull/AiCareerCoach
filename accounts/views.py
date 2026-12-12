@@ -65,4 +65,10 @@ def profile(request):
     return render(request, "accounts/profile.html", {
         "form": form,
         "next": request.GET.get("next", ""),
+        "resume_summary": _resume_summary(request.user),
     })
+
+
+def _resume_summary(user):
+    from resume.services.evidence import resume_status_summary
+    return resume_status_summary(user)

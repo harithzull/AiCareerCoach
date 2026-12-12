@@ -121,10 +121,14 @@ def skills(request):
         messages.success(request, "Assessment saved! Your responses have been recorded.")
         return redirect("dashboard:index")
 
+    from resume.services.evidence import active_resume_evidence
+    resume_evidence = active_resume_evidence(request.user)
+
     return render(request, "assessment/skills.html", {
         "suggested_skills": suggested,
         "initial_ratings": initial_ratings,
         "pill_count":            len(suggested),
+        "resume_evidence": resume_evidence,
     })
 
 
