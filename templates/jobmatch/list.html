@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Job Matcher · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / JOB MATCHER{% endblock %}
+{% block page_title %}Job Description Matcher{% endblock %}
+
+{% block extra_css %}
+.jm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+@media (max-width: 720px) { .jm-grid { grid-template-columns: 1fr; } }
+.jm-card {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--r);
+  padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+}
+.jm-bar { height: 7px; border-radius: 99px; background: var(--paper-2); overflow: hidden; margin: 6px 0; }
+.jm-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--moss-deep), var(--good)); }
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:22px">
+  <p style="color:var(--muted);font-size:14px;margin:0;max-width:60ch">
+    Paste any job description to extract required catalog skills, compare them against your confirmed resume and profile, and get honest, grounded tailoring tips.
+  </p>
+  <a href="{% url 'jobmatch:create' %}" class="a-btn a-btn-green">+ Match a job posting</a>
+</div>
+
+{% if page.object_list %}
+<div class="jm-grid">
+  {% for jm in page %}
+  <div class="jm-card">
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div>
+          <h3 style="font-size:17px;margin:0 0 2px">
+            <a href="{% url 'jobmatch:detail' jm.pk %}" style="text-decoration:none">{{ jm.job_title }}</a>
+          </h3>
+          <div style="font-size:12.5px;color:var(--muted)">
+            {% if jm.company_name %}{{ jm.company_name }} · {% endif %}{{ jm.created_at|date:"Y-m-d" }} · {{ jm.get_tailoring_source_display }}
+          </div>
+        </div>
+        <strong style="font-size:18px;color:var(--moss-deep)">{{ jm.match_score|floatformat:0 }}%</strong>
+      </div>
+      <div class="jm-bar"><div class="jm-fill" style="width:{{ jm.match_score|floatformat:0 }}%"></div></div>
+      <div style="font-size:12.5px;color:var(--muted)">
+        {{ jm.matched_skills|length }} matched · {{ jm.missing_skills|length }} missing catalog skill{{ jm.missing_skills|length|pluralize }}
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <a href="{% url 'jobmatch:detail' jm.pk %}" class="a-btn a-btn-green" style="font-size:12.5px;padding:7px 13px">View breakdown</a>
+      <form method="post" action="{% url 'jobmatch:delete' jm.pk %}" style="margin:0">
+        {% csrf_token %}
+        <button type="submit" class="a-btn a-btn-ghost" style="font-size:12px;padding:6px 11px">Delete</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="a-panel">
+  <h3 style="margin-top:0;font-size:17px">No job matches yet</h3>
+  <p style="font-size:14px;color:var(--muted);margin-bottom:16px">
+    Paste a job posting from LinkedIn, JobStreet, or Indeed to see your exact skill coverage and get evidence-grounded resume tailoring guidance.
+  </p>
+  <a href="{% url 'jobmatch:create' %}" class="a-btn a-btn-green">Analyze your first job posting</a>
+</div>
+{% endif %}
+{% endblock %}

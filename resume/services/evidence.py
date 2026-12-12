@@ -133,8 +133,13 @@ def active_resume_evidence(user) -> ResumeEvidenceSnapshot | None:
     )
     if not profile or not profile.active_resume_id:
         return None
-    document = profile.active_resume
-    if document.owner_id != user.pk or document.status != ResumeDocument.Status.COMPLETED:
+    return resume_evidence_for_document(user, profile.active_resume)
+
+
+@sensitive_variables()
+def resume_evidence_for_document(user, document: ResumeDocument) -> ResumeEvidenceSnapshot | None:
+    """Return owner-confirmed evidence for a specific ResumeDocument, or None."""
+    if document is None or document.owner_id != user.pk or document.status != ResumeDocument.Status.COMPLETED:
         return None
 
     # Find latest analysis matching the document's current source text & checksum.
