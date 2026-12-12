@@ -28,6 +28,7 @@
         {% if is_saved %}Saved ★{% else %}Save career ☆{% endif %}
       </button>
     </form>
+    <a href="/interviews/new/?career={{ career.pk }}" class="a-btn a-btn-ghost" style="font-size:13px;padding:8px 14px">Mock Interview</a>
     <a href="/chat/?career={{ career.pk }}" class="a-btn a-btn-ghost" style="font-size:13px;padding:8px 14px">Ask Coach</a>
     <a href="{% url 'roadmap:roadmap' career.pk %}" class="a-btn a-btn-green" style="font-size:13px;padding:8px 16px">View / Build Roadmap</a>
   </div>

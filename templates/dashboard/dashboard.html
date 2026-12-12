@@ -215,15 +215,21 @@
   </div>
 
   <div class="feat-card">
-    <h3>Explore &amp; Compare Roles</h3>
-    <p>Browse all 240+ catalog careers by industry or skill and compare up to three side by side.</p>
-    <a href="{% url 'recommender:explore' %}" class="a-btn a-btn-green" style="font-size:13px;padding:8px 14px">Explore careers</a>
+    <h3>Job Description Matcher</h3>
+    <p>Paste any live job posting to check your exact catalog skill overlap and get grounded bullet tailoring advice.</p>
+    <a href="{% url 'jobmatch:index' %}" class="a-btn a-btn-green" style="font-size:13px;padding:8px 14px">Match a job</a>
   </div>
 
   <div class="feat-card">
-    <h3>AI Career Coach</h3>
-    <p>Chat across saved threads grounded in your matches, roadmaps, and opt-in resume evidence.</p>
-    <a href="{% url 'chatbot:chat' %}" class="a-btn a-btn-green" style="font-size:13px;padding:8px 14px">Open coach chat</a>
+    <h3>AI Mock Interviews</h3>
+    <p>Practice role- and JD-specific behavioral &amp; technical questions with structured Clarity, Relevance, Depth &amp; Impact rubrics.</p>
+    <a href="{% url 'interviews:index' %}" class="a-btn a-btn-green" style="font-size:13px;padding:8px 14px">Practice interview</a>
+  </div>
+
+  <div class="feat-card">
+    <h3>Career Plan PDF Report</h3>
+    <p>Export your complete profile, career matches, roadmap progress, and interview readiness as a shareable PDF.</p>
+    <a href="{% url 'dashboard:report' %}" class="a-btn a-btn-green" style="font-size:13px;padding:8px 14px">View / Export PDF</a>
   </div>
 </div>
 

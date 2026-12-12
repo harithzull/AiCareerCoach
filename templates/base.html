@@ -56,10 +56,22 @@
       Learning Paths
     </a>
 
-    <div class="nav-lbl">Coaching &amp; Account</div>
+    <div class="nav-lbl">Job Prep &amp; Coach</div>
+    <a class="nav-item {% if app == 'jobmatch' %}active{% endif %}" href="{% url 'jobmatch:index' %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2M9 14l2 2 4-4"/></svg>
+      Job Matcher
+    </a>
+    <a class="nav-item {% if app == 'interviews' %}active{% endif %}" href="{% url 'interviews:index' %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/></svg>
+      Mock Interviews
+    </a>
     <a class="nav-item {% if app == 'chatbot' %}active{% endif %}" href="{% url 'chatbot:chat' %}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v11H8l-4 4z"/></svg>
       Coach Chat
+    </a>
+    <a class="nav-item {% if app == 'dashboard' and urlname == 'report' %}active{% endif %}" href="{% url 'dashboard:report' %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></svg>
+      Career Report
     </a>
     <a class="nav-item {% if app == 'accounts' %}active{% endif %}" href="{% url 'accounts:profile' %}">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
