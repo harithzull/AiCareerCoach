@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}New Mock Interview · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / MOCK INTERVIEWS / NEW{% endblock %}
+{% block page_title %}Configure mock interview{% endblock %}
+
+{% block content %}
+<div style="max-width:720px">
+  <p style="color:var(--muted);font-size:14px;margin-bottom:22px">
+    Choose your target role, focus area, and experience level. Questions automatically adapt to any linked career or saved job description.
+  </p>
+
+  <div class="a-panel">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="a-alert err">{{ form.non_field_errors|join:" " }}</div>
+      {% endif %}
+
+      <div class="mb-3">
+        <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:6px" for="{{ form.role_title.id_for_label }}">{{ form.role_title.label }}</label>
+        {{ form.role_title }}
+        {% for e in form.role_title.errors %}<div style="font-size:12px;color:var(--clay);margin-top:4px">{{ e }}</div>{% endfor %}
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div>
+          <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:6px" for="{{ form.interview_type.id_for_label }}">{{ form.interview_type.label }}</label>
+          {{ form.interview_type }}
+        </div>
+        <div>
+          <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:6px" for="{{ form.difficulty.id_for_label }}">{{ form.difficulty.label }}</label>
+          {{ form.difficulty }}
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div>
+          <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:6px" for="{{ form.question_count.id_for_label }}">{{ form.question_count.label }}</label>
+          {{ form.question_count }}
+        </div>
+        <div>
+          <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:6px" for="{{ form.job_match.id_for_label }}">{{ form.job_match.label }}</label>
+          {{ form.job_match }}
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:6px" for="{{ form.career.id_for_label }}">{{ form.career.label }}</label>
+        {{ form.career }}
+      </div>
+
+      <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap">
+        <a href="{% url 'interviews:index' %}" class="a-btn a-btn-ghost">← Back to Mock Interviews</a>
+        <button type="submit" class="a-btn a-btn-green">Generate interview questions</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

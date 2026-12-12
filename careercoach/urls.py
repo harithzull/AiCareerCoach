@@ -12,5 +12,6 @@ urlpatterns = [
     path("roadmap/", include("roadmap.urls")),
     path("chat/",    include("chatbot.urls")),
     path("jobs/",    include("jobmatch.urls")),
+    path("interviews/", include("interviews.urls")),
     path("", RedirectView.as_view(url="/dashboard/", permanent=False)),
 ]
