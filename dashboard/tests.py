@@ -86,3 +86,17 @@ class DashboardTests(UserDataTestCase):
         other_pdf = self.client.get("/dashboard/report/pdf/")
         other_text = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(other_pdf.content)).pages)
         self.assertNotIn("Software Plan", other_text)
+
+    def test_public_landing_demo_and_legal_pages_accessible_anonymously(self):
+        self.client.logout()
+        for path, snippet in [
+            ("/", "Map your skills"),
+            ("/demo/", "Interactive Preview"),
+            ("/privacy/", "Privacy Policy"),
+            ("/terms/", "Terms of Service"),
+            ("/ai-disclosure/", "How Scoring"),
+        ]:
+            with self.subTest(path=path):
+                resp = self.client.get(path)
+                self.assertEqual(resp.status_code, 200)
+                self.assertContains(resp, snippet)

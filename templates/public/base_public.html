@@ -1,0 +1,85 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}CareerCoach — Evidence-First Career Guidance{% endblock %}</title>
+  <meta name="description" content="{% block meta_desc %}Discover career matches, review resume skills with full transparency, match live job descriptions, practice mock interviews, and follow a personalised learning roadmap.{% endblock %}" />
+  <link rel="stylesheet" href="{% static 'css/app.css' %}" />
+  <style>
+    .pub-nav {
+      position: sticky; top: 0; z-index: 30;
+      background: color-mix(in srgb, var(--paper) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+    .pub-nav-inner {
+      max-width: 1120px; margin: 0 auto; padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .pub-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 19px; color: var(--moss-deep); }
+    .pub-brand svg { width: 30px; height: 30px; }
+    .pub-links { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 14px; font-weight: 500; }
+    .pub-links a { text-decoration: none; color: var(--ink); }
+    .pub-links a:hover { color: var(--moss); }
+    .pub-wrap { max-width: 1120px; margin: 0 auto; padding: 48px 24px 72px; }
+    .pub-footer {
+      border-top: 1px solid var(--line); background: var(--paper-2);
+      padding: 28px 24px; font-size: 12.5px; color: var(--muted);
+    }
+    .pub-footer-inner {
+      max-width: 1120px; margin: 0 auto;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; align-items: center;
+    }
+    .pub-footer a { color: var(--moss-deep); text-decoration: none; font-weight: 500; }
+    .pub-footer a:hover { text-decoration: underline; }
+    {% block extra_css %}{% endblock %}
+  </style>
+</head>
+<body>
+<header class="pub-nav">
+  <div class="pub-nav-inner">
+    <a class="pub-brand" href="{% url 'landing' %}">
+      <svg viewBox="0 0 40 40" fill="none">
+        <circle cx="20" cy="20" r="18" stroke="#c79a3a" stroke-width="1.5" opacity=".7"/>
+        <circle cx="20" cy="20" r="4.5" fill="#c79a3a"/>
+        <circle cx="29" cy="13" r="2.4" fill="#2f5e4e"/>
+        <path d="M20 20 L29 13 M20 20 L13 27" stroke="#2f5e4e" stroke-width="1.3" opacity=".8"/>
+      </svg>
+      <span>CareerCoach</span>
+    </a>
+
+    <nav class="pub-links">
+      <a href="{% url 'demo' %}">Sample Report</a>
+      <a href="{% url 'ai_disclosure' %}">How Scoring &amp; AI Work</a>
+      <a href="{% url 'privacy' %}">Privacy</a>
+      {% if user.is_authenticated %}
+        <a href="{% url 'dashboard:index' %}" class="a-btn a-btn-green" style="font-size:13.5px;padding:8px 16px">Go to Dashboard →</a>
+      {% else %}
+        <a href="{% url 'accounts:login' %}" class="a-btn a-btn-ghost" style="font-size:13.5px;padding:8px 14px">Sign in</a>
+        <a href="{% url 'accounts:register' %}" class="a-btn a-btn-green" style="font-size:13.5px;padding:8px 16px">Get started free</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+
+<main class="pub-wrap">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="pub-footer">
+  <div class="pub-footer-inner">
+    <div>
+      <strong>CareerCoach</strong> · Evidence-first career guidance for students, fresh graduates, and career changers.<br />
+      Uses an adapted subset of the <a href="https://esco.ec.europa.eu/en">ESCO classification</a> of the European Commission.
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap">
+      <a href="{% url 'demo' %}">Sample Report</a>
+      <a href="{% url 'ai_disclosure' %}">AI &amp; Scoring Transparency</a>
+      <a href="{% url 'privacy' %}">Privacy Policy</a>
+      <a href="{% url 'terms' %}">Terms of Service</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

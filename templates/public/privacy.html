@@ -1,0 +1,37 @@
+{% extends "public/base_public.html" %}
+{% block title %}Privacy Policy · CareerCoach{% endblock %}
+
+{% block content %}
+<div style="max-width:780px">
+  <span class="eyebrow">Privacy &amp; Data Protection</span>
+  <h1 style="margin:0 0 18px">Privacy Policy</h1>
+  <div class="a-panel" style="line-height:1.7;font-size:14.5px">
+    <p><strong>Effective date:</strong> December 2026</p>
+    <h3>1. Data we collect</h3>
+    <ul>
+      <li><strong>Account information:</strong> Username, email address, and encrypted password hash (or Google account identifier if you sign in with Google).</li>
+      <li><strong>Career profile &amp; assessments:</strong> Career stage, field of study, experience level, RIASEC interest responses, self-rated skills, saved careers, learning roadmaps, job descriptions you paste, and mock interview responses.</li>
+      <li><strong>Private resume uploads:</strong> Original PDF/DOCX files you explicitly upload, extracted text for local review, and your confirmed/corrected skills, education, work history, and projects.</li>
+    </ul>
+
+    <h3>2. How your data is stored and protected</h3>
+    <ul>
+      <li>Original resume files are stored outside public web paths with owner-scoped access controls and private no-store response headers.</li>
+      <li>All database queries for assessments, resumes, roadmaps, job matches, mock interviews, and chat threads are strictly scoped to your signed-in account.</li>
+      <li>Rate-limiting counters use keyed cryptographic hashes rather than storing raw IP addresses.</li>
+    </ul>
+
+    <h3>3. External AI processing (opt-in transparency)</h3>
+    <p>
+      Core scoring, resume text extraction, catalog skill matching, and rule-based roadmaps run locally without calling external AI providers.
+      When you use AI-powered features (Coach Chat, AI Roadmaps, AI JD Tailoring, or AI Mock Interviews), relevant profile/assessment context is sent to our configured LLM provider (currently Groq) solely to generate your response.
+      <strong>Confirmed resume summaries are only included in AI prompts if you explicitly enable AI resume sharing</strong> in your profile or resume settings; raw unredacted resume text is never sent.
+    </p>
+
+    <h3>4. Your rights (Export &amp; Deletion)</h3>
+    <p>
+      In accordance with data protection principles (including Malaysia's PDPA and GDPR), you can export your account data in JSON format or permanently delete your account — including all uploaded resume originals, assessments, roadmaps, and chat threads — at any time from <strong>Account Settings</strong>.
+    </p>
+  </div>
+</div>
+{% endblock %}

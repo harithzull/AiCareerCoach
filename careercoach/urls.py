@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.urls import path, include
-from django.views.generic import RedirectView
+
+from dashboard import public_views
 
 urlpatterns = [
     path('resumes/', include('resume.urls')),
@@ -13,5 +14,9 @@ urlpatterns = [
     path("chat/",    include("chatbot.urls")),
     path("jobs/",    include("jobmatch.urls")),
     path("interviews/", include("interviews.urls")),
-    path("", RedirectView.as_view(url="/dashboard/", permanent=False)),
+    path("demo/", public_views.demo, name="demo"),
+    path("privacy/", public_views.privacy, name="privacy"),
+    path("terms/", public_views.terms, name="terms"),
+    path("ai-disclosure/", public_views.ai_disclosure, name="ai_disclosure"),
+    path("", public_views.landing, name="landing"),
 ]

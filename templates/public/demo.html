@@ -1,0 +1,80 @@
+{% extends "public/base_public.html" %}
+{% block title %}Sample Career Report · CareerCoach{% endblock %}
+
+{% block extra_css %}
+.tag { display: inline-block; font-size: 12px; padding: 4px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--paper-2); margin: 3px 4px 3px 0; }
+.tag.ok { background: #e8f2ec; color: var(--moss-deep); border-color: #9fceb0; font-weight: 500; }
+.tag.gap { background: #fdf0ed; color: var(--clay); border-color: #e8c0b4; font-weight: 500; }
+.demo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 22px; }
+@media (max-width: 760px) { .demo-grid { grid-template-columns: 1fr; } }
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:24px">
+  <div>
+    <span class="eyebrow">Interactive Preview (Read-Only Sample)</span>
+    <h1 style="margin:0;font-size:28px">{{ sample.persona }}</h1>
+  </div>
+  <a href="{% url 'accounts:register' %}" class="a-btn a-btn-green">Build your own plan free →</a>
+</div>
+
+<div class="a-panel">
+  <h3 style="margin-top:0;font-size:17px">RIASEC Interest Profile (0–100 descriptive scale)</h3>
+  <div style="display:flex;gap:12px;flex-wrap:wrap">
+    {% for dim, score in sample.riasec %}
+      <div style="padding:10px 16px;border-radius:10px;background:var(--paper);border:1px solid var(--line);text-align:center;min-width:74px">
+        <strong style="display:block;font-size:20px;color:var(--moss-deep)">{{ score }}</strong>
+        <span class="small text-muted">{{ dim }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="demo-grid">
+  {% for m in sample.matches %}
+  <div class="a-panel" style="margin-bottom:0">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px">
+      <h3 style="margin:0;font-size:19px">{{ m.title }}</h3>
+      <strong style="font-size:20px;color:var(--moss-deep)">{{ m.score }} / 100 pts</strong>
+    </div>
+    <div class="small text-muted" style="margin-bottom:10px">{{ m.industry }} · Interest {{ m.interest }} · Skill {{ m.skill }} · Past degree excluded</div>
+    <p style="font-size:13.5px;margin:0 0 12px">{{ m.why }}</p>
+    <div class="small fw-semibold" style="color:var(--moss-deep);margin-bottom:4px">Matched skills (with provenance)</div>
+    <div style="margin-bottom:10px">
+      {% for name, src in m.matched %}<span class="tag ok">{{ name }} · {{ src }}</span>{% endfor %}
+    </div>
+    <div class="small fw-semibold" style="color:var(--clay);margin-bottom:4px">Skills to explore</div>
+    <div>
+      {% for name in m.explore %}<span class="tag gap">{{ name }}</span>{% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="demo-grid">
+  <div class="a-panel" style="margin-bottom:0">
+    <span class="eyebrow">Job Description Matcher sample</span>
+    <h3 style="margin:0 0 6px;font-size:18px">{{ sample.jd_match.role }} · {{ sample.jd_match.company }}</h3>
+    <p style="font-size:14px;font-weight:700;color:var(--moss-deep);margin:0 0 10px">{{ sample.jd_match.overlap }}% catalog skill overlap</p>
+    <div style="margin-bottom:10px">
+      {% for s in sample.jd_match.matched %}<span class="tag ok">{{ s }}</span>{% endfor %}
+      {% for s in sample.jd_match.missing %}<span class="tag gap">Missing: {{ s }}</span>{% endfor %}
+    </div>
+    <div style="padding:11px 14px;border-radius:10px;background:var(--paper);border-left:3px solid var(--moss);font-size:13px">
+      <strong>Grounded bullet suggestion:</strong> {{ sample.jd_match.bullet }}
+    </div>
+  </div>
+
+  <div class="a-panel" style="margin-bottom:0">
+    <span class="eyebrow">Mock Interview Rubric sample</span>
+    <h3 style="margin:0 0 10px;font-size:18px">Overall Rubric Average: {{ sample.interview.overall }} / 5.0</h3>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">
+      <div style="padding:10px;background:var(--paper);border-radius:8px;text-align:center"><strong>{{ sample.interview.clarity }}/5</strong><div class="small text-muted">Clarity</div></div>
+      <div style="padding:10px;background:var(--paper);border-radius:8px;text-align:center"><strong>{{ sample.interview.relevance }}/5</strong><div class="small text-muted">Relevance</div></div>
+      <div style="padding:10px;background:var(--paper);border-radius:8px;text-align:center"><strong>{{ sample.interview.depth }}/5</strong><div class="small text-muted">Depth</div></div>
+      <div style="padding:10px;background:var(--paper);border-radius:8px;text-align:center"><strong>{{ sample.interview.impact }}/5</strong><div class="small text-muted">Impact</div></div>
+    </div>
+    <p class="small text-muted" style="margin:0">Every answer receives strengths, specific improvements, and a structured STAR outline without fabricating experience.</p>
+  </div>
+</div>
+{% endblock %}
