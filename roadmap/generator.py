@@ -185,8 +185,10 @@ JSON format:
 
 
 def _call_groq(prompt: str) -> dict | None:
+    from careercoach.security import consume_global_ai_budget
+
     api_key = getattr(settings, "GROQ_API_KEY", "").strip()
-    if not api_key:
+    if not api_key or not consume_global_ai_budget():
         return None
     try:
         from groq import Groq

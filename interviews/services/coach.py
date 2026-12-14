@@ -113,8 +113,10 @@ def _fallback_questions(role_title: str, interview_type: str, difficulty: str, c
 
 
 def _call_groq_questions(user, *, role_title, interview_type, difficulty, count, skills, resume_lines) -> list[dict] | None:
+    from careercoach.security import consume_global_ai_budget
+
     api_key = getattr(settings, "GROQ_API_KEY", "").strip()
-    if not api_key:
+    if not api_key or not consume_global_ai_budget():
         return None
     prompt = "\n".join([
         f"You are an experienced hiring manager conducting a realistic mock interview for: {role_title}.",
@@ -278,8 +280,10 @@ def _fallback_rubric(question: InterviewQuestion, answer: str) -> dict:
 
 
 def _call_groq_rubric(session: MockInterviewSession, question: InterviewQuestion, answer: str) -> dict | None:
+    from careercoach.security import consume_global_ai_budget
+
     api_key = getattr(settings, "GROQ_API_KEY", "").strip()
-    if not api_key:
+    if not api_key or not consume_global_ai_budget():
         return None
     prompt = "\n".join([
         f"You are an honest, constructive interview coach evaluating a mock interview answer for {session.role_title} ({session.difficulty}).",

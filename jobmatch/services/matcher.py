@@ -212,8 +212,10 @@ def _fallback_tailoring(job_title: str, matched: list[dict], missing: list[dict]
 
 
 def _call_groq_tailoring(user, *, job_title, company_name, matched, missing, evidence) -> dict | None:
+    from careercoach.security import consume_global_ai_budget
+
     api_key = getattr(settings, "GROQ_API_KEY", "").strip()
-    if not api_key:
+    if not api_key or not consume_global_ai_budget():
         return None
     profile = UserProfile.objects.filter(user=user).first()
     resume_lines = evidence.ai_summary_lines() if (evidence and evidence.has_confirmed_evidence) else ["No confirmed resume records provided."]

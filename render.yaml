@@ -1,0 +1,68 @@
+# Render Blueprint: deploy CareerCoach + Managed PostgreSQL in one click.
+# See docs/step3-production-launch.md for the beginner step-by-step walkthrough.
+databases:
+  - name: careercoach-db
+    plan: free
+    databaseName: careercoach
+    user: careercoach
+
+services:
+  - type: web
+    name: careercoach-web
+    runtime: python
+    plan: free
+    buildCommand: "pip install --upgrade pip && pip install -r requirements-web.txt && python manage.py collectstatic --noinput"
+    preDeployCommand: "python manage.py migrate && python manage.py import_data && python manage.py seed_career_enrichment"
+    startCommand: "gunicorn careercoach.wsgi:application --bind 0.0.0.0:$PORT --worker-class gthread --workers 2 --threads 4 --timeout 120"
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.2"
+      - key: DJANGO_READ_DOT_ENV
+        value: "false"
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_TRUST_PROXY
+        value: "true"
+      - key: DJANGO_HSTS_SECONDS
+        value: "3600"
+      - key: RECOMMENDATION_ENGINE
+        value: "v2"
+      - key: RECOMMENDATION_SEMANTIC_ENABLED
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: careercoach-db
+          property: connectionString
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GOOGLE_OAUTH_CLIENT_ID
+        sync: false
+      - key: GOOGLE_OAUTH_CLIENT_SECRET
+        sync: false
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: RESUME_STORAGE_BACKEND
+        value: "local"
+      - key: RESUME_S3_BUCKET
+        sync: false
+      - key: RESUME_S3_ENDPOINT_URL
+        sync: false
+      - key: RESUME_S3_ACCESS_KEY_ID
+        sync: false
+      - key: RESUME_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: GLOBAL_AI_REQUESTS_PER_DAY
+        value: "1500"
+      - key: SENTRY_DSN
+        sync: false

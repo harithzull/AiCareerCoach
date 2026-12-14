@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: careercoach
+      POSTGRES_USER: careercoach
+      POSTGRES_PASSWORD: local-dev-password-change-me
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U careercoach"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_DEBUG: "false"
+      DJANGO_SECRET_KEY: "replace-with-random-64-char-secret-for-local-docker-rehearsal-only"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1"
+      DJANGO_TRUST_PROXY: "false"
+      DJANGO_HSTS_SECONDS: "0"
+      DATABASE_URL: "postgresql://careercoach:local-dev-password-change-me@db:5432/careercoach?sslmode=disable"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      GOOGLE_OAUTH_CLIENT_ID: "${GOOGLE_OAUTH_CLIENT_ID:-}"
+      GOOGLE_OAUTH_CLIENT_SECRET: "${GOOGLE_OAUTH_CLIENT_SECRET:-}"
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py import_data &&
+             python manage.py seed_career_enrichment &&
+             gunicorn careercoach.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers 2 --threads 4 --timeout 120"
+
+volumes:
+  pgdata:

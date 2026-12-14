@@ -17,9 +17,13 @@ def is_configured() -> bool:
 
 
 def complete_chat(messages: list[dict], *, max_tokens: int = 600, temperature: float = 0.7) -> tuple[str, dict]:
+    from careercoach.security import consume_global_ai_budget
+
     api_key = _api_key()
     if not api_key:
         raise LLMUnavailable("Provider not configured")
+    if not consume_global_ai_budget():
+        raise LLMUnavailable("Global daily AI budget reached")
     from groq import Groq
 
     with Groq(api_key=api_key, timeout=settings.GROQ_TIMEOUT_SECONDS, max_retries=0) as client:
@@ -46,9 +50,13 @@ def complete_chat(messages: list[dict], *, max_tokens: int = 600, temperature: f
 
 def stream_chat(messages: list[dict], *, max_tokens: int = 750, temperature: float = 0.7):
     """Yield text deltas as strings from Groq streaming completion."""
+    from careercoach.security import consume_global_ai_budget
+
     api_key = _api_key()
     if not api_key:
         raise LLMUnavailable("Provider not configured")
+    if not consume_global_ai_budget():
+        raise LLMUnavailable("Global daily AI budget reached")
     from groq import Groq
 
     total_chars = 0

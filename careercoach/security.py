@@ -35,6 +35,12 @@ def consume(scope, identity, limit, seconds):
         return False
 
 
+def consume_global_ai_budget() -> bool:
+    """Enforce a service-wide daily AI request cap so spikes degrade gracefully."""
+    limit = getattr(settings, "GLOBAL_AI_REQUESTS_PER_DAY", 1500)
+    return consume("global-ai-day", "service", limit, 86400)
+
+
 def rate_limited(scope, limit_setting, seconds, *, by_user=False):
     def decorate(view):
         @wraps(view)

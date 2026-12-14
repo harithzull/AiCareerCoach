@@ -1,9 +1,11 @@
 from django.contrib import admin
 from django.urls import path, include
 
+from careercoach.health import healthz
 from dashboard import public_views
 
 urlpatterns = [
+    path("healthz/", healthz, name="healthz"),
     path('resumes/', include('resume.urls')),
     path("admin/", admin.site.urls),
     path("accounts/", include("accounts.urls")),
