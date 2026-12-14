@@ -76,6 +76,8 @@ RESUME_REVIEWS_PER_MINUTE = env_int('RESUME_REVIEWS_PER_MINUTE', 30, 1)
 # Expired counters are removed by the cleanup_security_counters command.
 LOGIN_ATTEMPTS_PER_MINUTE = env_int("LOGIN_ATTEMPTS_PER_MINUTE", 10, 1)
 REGISTER_ATTEMPTS_PER_HOUR = env_int("REGISTER_ATTEMPTS_PER_HOUR", 10, 1)
+EMAIL_VERIFY_PER_HOUR = env_int("EMAIL_VERIFY_PER_HOUR", 5, 1)
+PASSWORD_RESET_PER_HOUR = env_int("PASSWORD_RESET_PER_HOUR", 5, 1)
 CHAT_REQUESTS_PER_MINUTE = env_int("CHAT_REQUESTS_PER_MINUTE", 10, 1)
 CHAT_REQUESTS_PER_DAY = env_int("CHAT_REQUESTS_PER_DAY", 100, 1)
 ROADMAP_REQUESTS_PER_DAY = env_int("ROADMAP_REQUESTS_PER_DAY", 10, 1)
@@ -195,7 +197,27 @@ DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
 LOGIN_URL = '/accounts/login/'
 LOGIN_REDIRECT_URL = '/dashboard/'
-LOGOUT_REDIRECT_URL = '/accounts/login/'
+LOGOUT_REDIRECT_URL = '/'
+
+# Email delivery: defaults to console locally; switches to SMTP automatically when EMAIL_HOST is set.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "").strip()
+EMAIL_PORT = env_int("EMAIL_PORT", 587, 1)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "").strip()
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "CareerCoach <noreply@careercoach.local>")
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+# Optional Google OAuth 2.0 (hidden cleanly when unset)
+GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
+
+# Optional Cloudflare Turnstile bot protection (inactive when unset)
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 

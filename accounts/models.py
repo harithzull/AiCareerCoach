@@ -61,6 +61,8 @@ class UserProfile(models.Model):
         related_name="+",
     )
     ai_resume_consent = models.BooleanField(default=False)
+    email_verified = models.BooleanField(default=False)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -81,3 +83,27 @@ class UserProfile(models.Model):
 
     def __str__(self):
         return f"Profile({self.user.username})"
+
+
+class SocialAccount(models.Model):
+    """Links an external OIDC/OAuth identity (e.g. Google) to a local User."""
+
+    class Provider(models.TextChoices):
+        GOOGLE = "google", "Google"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="social_accounts")
+    provider = models.CharField(max_length=24, choices=Provider)
+    provider_sub = models.CharField(max_length=255)
+    email = models.EmailField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "provider_sub"],
+                name="unique_social_provider_sub",
+            ),
+        ]
+
+    def __str__(self):
+        return f"SocialAccount({self.provider}:{self.user.username})"

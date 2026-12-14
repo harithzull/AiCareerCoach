@@ -6,9 +6,17 @@ from assessment.state import is_complete
 
 
 def navigation(request):
-    """Shared navigation links that depend on the signed-in user's results."""
+    """Shared navigation links and auth UI flags."""
+    from django.conf import settings
+    from accounts.oauth import google_oauth_enabled
+    from accounts.turnstile import turnstile_enabled
+
     recommendations_url = reverse("recommender:results")
-    context = {"top_roadmap_url": recommendations_url}
+    context = {
+        "top_roadmap_url": recommendations_url,
+        "google_oauth_enabled": google_oauth_enabled(),
+        "turnstile_site_key": getattr(settings, "TURNSTILE_SITE_KEY", "") if turnstile_enabled() else "",
+    }
 
     user = getattr(request, "user", None)
     if not user or not user.is_authenticated:

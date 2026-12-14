@@ -26,11 +26,28 @@
       {% endfor %}
     </div>
   {% endfor %}
+  {% if turnstile_site_key %}
+  <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" style="margin-bottom:12px"></div>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  {% endif %}
   <button type="submit" class="auth-btn">Create Account</button>
   <p style="font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.5;text-align:center">
     By creating an account, you agree to our <a href="{% url 'terms' %}">Terms of Service</a> and <a href="{% url 'privacy' %}">Privacy Policy</a>.
   </p>
 </form>
+
+{% if google_oauth_enabled %}
+<div style="display:flex;align-items:center;gap:10px;margin:18px 0 14px;font-size:12px;color:var(--muted)">
+  <span style="flex:1;height:1px;background:var(--line)"></span>
+  <span>or</span>
+  <span style="flex:1;height:1px;background:var(--line)"></span>
+</div>
+<a href="{% url 'accounts:google_login' %}"
+   style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:14px;font-weight:600;text-decoration:none">
+  <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c.9-2.9 3.6-5 6.8-5z"/></svg>
+  Sign up with Google
+</a>
+{% endif %}
 {% endblock %}
 
 {% block auth_foot %}
