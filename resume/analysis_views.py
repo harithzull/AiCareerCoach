@@ -65,11 +65,17 @@ def _render_suggestions(analysis):
 @require_GET
 @sensitive_variables()
 def overview(request, pk, analysis_id=None):
+    from accounts.models import UserProfile
+    from .services.evidence import active_resume_evidence
+
     document = _document(request, pk)
     history = list(document.analyses.only('id', 'revision', 'extractor_version', 'created_at'))
     latest = history[0] if history else None
     analysis = (get_object_or_404(document.analyses, pk=analysis_id) if analysis_id
                 else document.analyses.first())
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    is_active_resume = profile.active_resume_id == document.pk
+    active_evidence = active_resume_evidence(request.user) if is_active_resume else None
     return render(request, 'resume/analysis.html', {
         'document': document, 'analysis': analysis, 'history': history, 'latest': latest,
         'stale': bool(analysis and not source_matches(analysis, document)),
@@ -77,6 +83,9 @@ def overview(request, pk, analysis_id=None):
                   and 0 < len(document.extracted_text) <= MAX_TEXT_CHARS and bool(document.extracted_text.strip())),
         'new_extractor': bool(latest and latest.extractor_version != EXTRACTOR_VERSION),
         'groups': _render_suggestions(analysis),
+        'is_active_resume': is_active_resume,
+        'ai_resume_consent': profile.ai_resume_consent,
+        'active_evidence': active_evidence,
     })
 
 
@@ -152,3 +161,82 @@ def save_review(request, pk, analysis_id, suggestion_id):
     except InvalidReview:
         return _error(request, 'Correct this suggestion before confirming it.', 400)
     return _analysis_url(suggestion.analysis)
+
+
+@transaction.non_atomic_requests
+@_private
+@login_required
+@require_POST
+@rate_limited('resume-review', 'RESUME_REVIEWS_PER_MINUTE', 60, by_user=True)
+@serialized_user_work
+@sensitive_variables()
+def toggle_active(request, pk):
+    from django.contrib import messages
+    from accounts.models import UserProfile
+    from recommender.cache import invalidate
+    from .views import private_response
+
+    document = _document(request, pk)
+    action = request.POST.get('action', 'activate')
+    if action not in ('activate', 'deactivate'):
+        return private_response(_error(request, 'Invalid resume guidance action.', 400))
+
+    with transaction.atomic():
+        profile, _ = UserProfile.objects.select_for_update().get_or_create(user=request.user)
+        if action == 'deactivate':
+            if profile.active_resume_id == document.pk:
+                profile.active_resume = None
+                profile.save(update_fields=['active_resume'])
+                invalidate(request.user)
+                messages.info(request, 'Resume removed from active career guidance.')
+        else:
+            if document.status != ResumeDocument.Status.COMPLETED:
+                return private_response(_error(request, 'Only completed resumes can be used for career guidance.', 400))
+            has_current_analysis = any(
+                source_matches(analysis, document) for analysis in document.analyses.all()[:5]
+            )
+            if not has_current_analysis:
+                return private_response(_error(request, 'Run a resume analysis before activating it for career guidance.', 400))
+            profile.active_resume = document
+            profile.save(update_fields=['active_resume'])
+            invalidate(request.user)
+            messages.success(
+                request,
+                'This resume is now active for career matches and roadmaps. Only your confirmed or corrected items are used.',
+            )
+    return private_response(redirect('resume:analysis_index', pk=document.pk))
+
+
+@transaction.non_atomic_requests
+@_private
+@login_required
+@require_POST
+@rate_limited('resume-review', 'RESUME_REVIEWS_PER_MINUTE', 60, by_user=True)
+@serialized_user_work
+@sensitive_variables()
+def toggle_ai_consent(request):
+    from django.contrib import messages
+    from django.utils.http import url_has_allowed_host_and_scheme
+    from accounts.models import UserProfile
+    from .views import private_response
+
+    enabled = request.POST.get('ai_resume_consent') in ('1', 'true', 'on', 'yes')
+    with transaction.atomic():
+        profile, _ = UserProfile.objects.select_for_update().get_or_create(user=request.user)
+        profile.ai_resume_consent = enabled
+        profile.save(update_fields=['ai_resume_consent'])
+
+    if enabled:
+        messages.success(
+            request,
+            'Confirmed resume summaries will now be shared with Coach Chat and AI Roadmaps (never raw resume text).',
+        )
+    else:
+        messages.info(request, 'AI resume sharing disabled. Your confirmed skills still work locally in Career Matches.')
+
+    next_url = request.POST.get('next', '')
+    if next_url and url_has_allowed_host_and_scheme(
+        url=next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return private_response(redirect(next_url))
+    return private_response(redirect('resume:index'))

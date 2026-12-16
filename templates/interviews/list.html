@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Mock Interviews · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / MOCK INTERVIEWS{% endblock %}
+{% block page_title %}AI Mock Interview Coach{% endblock %}
+
+{% block extra_css %}
+.iv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+@media (max-width: 720px) { .iv-grid { grid-template-columns: 1fr; } }
+.iv-card {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--r);
+  padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+}
+.iv-badge { font-family: var(--mono); font-size: 10px; padding: 3px 9px; border-radius: 99px; background: var(--paper-2); color: var(--muted); text-transform: uppercase; }
+.iv-badge.done { background: #e8f2ec; color: var(--moss-deep); font-weight: 600; }
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:22px">
+  <p style="color:var(--muted);font-size:14px;margin:0;max-width:60ch">
+    Practice behavioral (STAR) and technical questions tailored to your target role or saved job posting, with structured 4-dimension rubric feedback.
+  </p>
+  <a href="{% url 'interviews:create' %}" class="a-btn a-btn-green">+ Start mock interview</a>
+</div>
+
+{% if page.object_list %}
+<div class="iv-grid">
+  {% for iv in page %}
+  <div class="iv-card">
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <span class="iv-badge {% if iv.status == 'completed' %}done{% endif %}">{{ iv.get_status_display }}</span>
+        <span class="small text-muted">{{ iv.created_at|date:"Y-m-d" }}</span>
+      </div>
+      <h3 style="font-size:17px;margin:0 0 4px">
+        <a href="{% url 'interviews:session' iv.pk %}" style="text-decoration:none">{{ iv.role_title }}</a>
+      </h3>
+      <div class="small text-muted">
+        {{ iv.get_interview_type_display }} · {{ iv.get_difficulty_display }} · {{ iv.question_count }} Qs
+      </div>
+      {% if iv.summary.overall %}
+      <div style="margin-top:10px;font-size:13.5px;font-weight:600;color:var(--moss-deep)">
+        Overall rubric average: {{ iv.summary.overall }} / 5.0
+      </div>
+      {% endif %}
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <a href="{% url 'interviews:session' iv.pk %}" class="a-btn a-btn-green" style="font-size:12.5px;padding:7px 13px">
+        {% if iv.status == 'completed' %}Review feedback{% else %}Continue practice{% endif %}
+      </a>
+      <form method="post" action="{% url 'interviews:delete' iv.pk %}" style="margin:0">
+        {% csrf_token %}
+        <button type="submit" class="a-btn a-btn-ghost" style="font-size:12px;padding:6px 11px">Delete</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="a-panel">
+  <h3 style="margin-top:0;font-size:17px">No mock interviews yet</h3>
+  <p style="font-size:14px;color:var(--muted);margin-bottom:16px">
+    Pick a role or link a saved Job Match to practice answering targeted questions and get structured Clarity, Relevance, Depth, and Impact feedback.
+  </p>
+  <a href="{% url 'interviews:create' %}" class="a-btn a-btn-green">Start your first session</a>
+</div>
+{% endif %}
+{% endblock %}

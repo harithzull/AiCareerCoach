@@ -99,3 +99,5 @@ def review(owner, document_id, analysis_id, suggestion_id, *, decision, expected
     )
     if not updated:
         raise StaleAnalysis
+    from recommender.cache import invalidate
+    invalidate(owner)

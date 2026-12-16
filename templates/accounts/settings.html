@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Account &amp; Privacy · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / ACCOUNT &amp; PRIVACY{% endblock %}
+{% block page_title %}Account &amp; privacy settings{% endblock %}
+
+{% block content %}
+<div style="max-width:720px">
+  <div class="a-panel">
+    <h3 style="margin-top:0;font-size:17px">Account details &amp; email verification</h3>
+    <p style="font-size:14px;margin:0 0 8px"><strong>Username:</strong> {{ user.username }}</p>
+    <p style="font-size:14px;margin:0 0 12px">
+      <strong>Email:</strong> {{ user.email|default:"Not set" }}
+      {% if profile.email_verified %}
+        <span style="margin-left:8px;font-size:12px;padding:3px 9px;border-radius:99px;background:#e8f2ec;color:var(--moss-deep);font-weight:600">Verified ✓</span>
+      {% else %}
+        <span style="margin-left:8px;font-size:12px;padding:3px 9px;border-radius:99px;background:#fdf4e3;color:#7a5a1a;font-weight:600">Unverified</span>
+      {% endif %}
+    </p>
+    {% if not profile.email_verified and user.email %}
+    <form method="post" action="{% url 'accounts:resend_verification' %}" style="margin-bottom:14px">
+      {% csrf_token %}
+      <button type="submit" class="a-btn a-btn-ghost" style="font-size:13px;padding:7px 14px">Send verification email</button>
+    </form>
+    {% endif %}
+
+    <div style="padding-top:12px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      {% if has_usable_password %}
+        <a href="{% url 'accounts:password_change' %}" class="a-btn a-btn-ghost" style="font-size:13px;padding:7px 14px">Change password</a>
+      {% endif %}
+      {% if social_accounts %}
+        <span class="small text-muted">Connected sign-in: {% for sa in social_accounts %}<strong>{{ sa.get_provider_display }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="a-panel">
+    <h3 style="margin-top:0;font-size:17px">Export your data (PDPA / GDPR)</h3>
+    <p style="font-size:13.5px;color:var(--muted);margin:0 0 14px">
+      Download a complete JSON copy of your profile, assessments, self-rated skills, resume metadata, saved careers, learning roadmaps, job matches, mock interviews, and Coach Chat history.
+    </p>
+    <a href="{% url 'accounts:export_data' %}" class="a-btn a-btn-green" style="font-size:13.5px;padding:8px 16px">Download my data (.json) ↓</a>
+  </div>
+
+  <div class="a-panel" style="border-color:#e8a89c;background:#fffaf9">
+    <h3 style="margin-top:0;font-size:17px;color:#7a2a1a">Danger zone · Permanently delete account</h3>
+    <p style="font-size:13.5px;color:#7a2a1a;margin:0 0 14px;line-height:1.55">
+      Deleting your account permanently erases your profile, assessments, uploaded resume files, roadmaps, job matches, mock interviews, and Coach Chat history. This action cannot be undone.
+    </p>
+    <form method="post" action="{% url 'accounts:delete_account' %}">
+      {% csrf_token %}
+      {% if has_usable_password %}
+      <div class="mb-3" style="max-width:360px">
+        <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:5px" for="id_del_password">Current password</label>
+        <input class="form-control" type="password" name="password" id="id_del_password" required autocomplete="current-password" />
+      </div>
+      {% endif %}
+      <div class="mb-3" style="max-width:360px">
+        <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:5px" for="id_confirm_delete">Type DELETE to confirm</label>
+        <input class="form-control" type="text" name="confirm_delete" id="id_confirm_delete" required placeholder="DELETE" />
+      </div>
+      <button type="submit" class="a-btn" style="background:var(--clay);color:#fff;font-size:13.5px">Permanently delete my account</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

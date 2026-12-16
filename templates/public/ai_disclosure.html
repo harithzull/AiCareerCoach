@@ -1,0 +1,28 @@
+{% extends "public/base_public.html" %}
+{% block title %}How Scoring &amp; AI Work · CareerCoach{% endblock %}
+
+{% block content %}
+<div style="max-width:780px">
+  <span class="eyebrow">Transparency</span>
+  <h1 style="margin:0 0 18px">How Scoring &amp; AI Work</h1>
+  <div class="a-panel" style="line-height:1.7;font-size:14.5px">
+    <h3>1. Deterministic Local Engines (No External AI Required)</h3>
+    <ul>
+      <li><strong>RIASEC 2.0 Assessment:</strong> Balanced 18- or 36-item sessions scored deterministically on a 0–100 descriptive interest scale.</li>
+      <li><strong>Resume Intelligence:</strong> Runs locally on your uploaded PDF/DOCX using punctuation-aware catalog lookup. Every suggestion cites exact character offsets so you verify it before it counts.</li>
+      <li><strong>Explainable Career Matching (v2.1):</strong> Combines Interest alignment, canonical Skill coverage (merging self-rated + confirmed resume skills without double counting), and Background context (optional for career changers). Missing components re-normalize transparently.</li>
+      <li><strong>Job Description Matcher:</strong> Extracts catalog skills and excerpts deterministically from pasted job postings.</li>
+    </ul>
+
+    <h3>2. Optional External AI Features</h3>
+    <p>
+      Coach Chat, AI-generated Roadmaps, optional AI JD bullet tailoring, and AI Mock Interviews use a hosted large language model (currently Groq) when enabled.
+      Every AI feature has a clean rule-based fallback if the provider is unavailable or reaches safety caps.
+    </p>
+    <ul>
+      <li><strong>Opt-in Resume Sharing:</strong> Confirmed resume summaries (skills, education titles, work roles, project titles) are only included in AI prompts if you turn on <em>AI resume consent</em>. Raw resume text is never sent.</li>
+      <li><strong>Anti-Fabrication Design:</strong> Tailoring and interview prompts are explicitly instructed to stay grounded in your real confirmed skills and projects and never invent credentials.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

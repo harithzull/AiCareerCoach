@@ -1,0 +1,51 @@
+{
+  "version": "resume-blind-evaluation-v1",
+  "status": "reserved-visible-labels",
+  "case_count": 30,
+  "hashes": {
+    "case_ids": [
+      "RBEV1-001",
+      "RBEV1-002",
+      "RBEV1-003",
+      "RBEV1-004",
+      "RBEV1-005",
+      "RBEV1-006",
+      "RBEV1-007",
+      "RBEV1-008",
+      "RBEV1-009",
+      "RBEV1-010",
+      "RBEV1-011",
+      "RBEV1-012",
+      "RBEV1-013",
+      "RBEV1-014",
+      "RBEV1-015",
+      "RBEV1-016",
+      "RBEV1-017",
+      "RBEV1-018",
+      "RBEV1-019",
+      "RBEV1-020",
+      "RBEV1-021",
+      "RBEV1-022",
+      "RBEV1-023",
+      "RBEV1-024",
+      "RBEV1-025",
+      "RBEV1-026",
+      "RBEV1-027",
+      "RBEV1-028",
+      "RBEV1-029",
+      "RBEV1-030"
+    ],
+    "source_sha256": "7d1fa43e5bd2ecbc2d235cbb7e6a34369a22c9ef0613f1a60997f9b8c5a6da16",
+    "ground_truth_sha256": "6818ca9a5699adeabbd673345d1b130beb94a969e390b2a4d42e75da9fb9d810"
+  },
+  "catalog_sha256": "70b2bf433a5246f50cda284d612b87859b57421cc9c743ad694bfef6e910ed11",
+  "professions": {
+    "care": 4,
+    "creative": 3,
+    "engineering": 5,
+    "finance": 5,
+    "it": 7,
+    "mixed": 3,
+    "operations": 3
+  }
+}

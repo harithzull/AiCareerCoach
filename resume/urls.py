@@ -15,4 +15,6 @@ urlpatterns = [
          analysis_views.correct, name='analysis_correct'),
     path('<uuid:pk>/analysis/<uuid:analysis_id>/<uuid:suggestion_id>/review/',
          analysis_views.save_review, name='analysis_review'),
+    path('<uuid:pk>/activate/', analysis_views.toggle_active, name='activate'),
+    path('ai-consent/', analysis_views.toggle_ai_consent, name='ai_consent'),
 ]

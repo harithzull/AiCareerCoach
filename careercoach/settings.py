@@ -76,9 +76,15 @@ RESUME_REVIEWS_PER_MINUTE = env_int('RESUME_REVIEWS_PER_MINUTE', 30, 1)
 # Expired counters are removed by the cleanup_security_counters command.
 LOGIN_ATTEMPTS_PER_MINUTE = env_int("LOGIN_ATTEMPTS_PER_MINUTE", 10, 1)
 REGISTER_ATTEMPTS_PER_HOUR = env_int("REGISTER_ATTEMPTS_PER_HOUR", 10, 1)
+EMAIL_VERIFY_PER_HOUR = env_int("EMAIL_VERIFY_PER_HOUR", 5, 1)
+PASSWORD_RESET_PER_HOUR = env_int("PASSWORD_RESET_PER_HOUR", 5, 1)
 CHAT_REQUESTS_PER_MINUTE = env_int("CHAT_REQUESTS_PER_MINUTE", 10, 1)
 CHAT_REQUESTS_PER_DAY = env_int("CHAT_REQUESTS_PER_DAY", 100, 1)
 ROADMAP_REQUESTS_PER_DAY = env_int("ROADMAP_REQUESTS_PER_DAY", 10, 1)
+JOB_MATCHES_PER_DAY = env_int("JOB_MATCHES_PER_DAY", 20, 1)
+INTERVIEW_SESSIONS_PER_DAY = env_int("INTERVIEW_SESSIONS_PER_DAY", 15, 1)
+INTERVIEW_EVALS_PER_MINUTE = env_int("INTERVIEW_EVALS_PER_MINUTE", 15, 1)
+GLOBAL_AI_REQUESTS_PER_DAY = env_int("GLOBAL_AI_REQUESTS_PER_DAY", 1500, 1)
 ASSESSMENT_REQUESTS_PER_MINUTE = env_int("ASSESSMENT_REQUESTS_PER_MINUTE", 30, 1)
 GROQ_TIMEOUT_SECONDS = env_int("GROQ_TIMEOUT_SECONDS", 20, 1)
 if GROQ_TIMEOUT_SECONDS > 120:
@@ -104,6 +110,8 @@ INSTALLED_APPS = [
     'dashboard',
     'chatbot',
     'resume',
+    'jobmatch',
+    'interviews',
 ]
 
 MIDDLEWARE = [
@@ -139,14 +147,39 @@ WSGI_APPLICATION = 'careercoach.wsgi.application'
 
 
 # Database
-# https://docs.djangoproject.com/en/6.0/ref/settings/#databases
+# Supports DATABASE_URL (PostgreSQL in production) or local SQLite by default.
+_DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+if _DATABASE_URL:
+    from urllib.parse import parse_qs, unquote, urlparse
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+    _db = urlparse(_DATABASE_URL)
+    if _db.scheme not in ("postgres", "postgresql"):
+        raise ImproperlyConfigured("DATABASE_URL must use postgres:// or postgresql:// scheme.")
+    _db_options = {}
+    _qs = parse_qs(_db.query)
+    if _qs.get("sslmode"):
+        _db_options["sslmode"] = _qs["sslmode"][0]
+    elif not DEBUG:
+        _db_options["sslmode"] = "require"
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": unquote(_db.path.lstrip("/")),
+            "USER": unquote(_db.username or ""),
+            "PASSWORD": unquote(_db.password or ""),
+            "HOST": _db.hostname or "",
+            "PORT": str(_db.port or 5432),
+            "CONN_MAX_AGE": env_int("DB_CONN_MAX_AGE", 60, 0),
+            "OPTIONS": _db_options,
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
@@ -184,12 +217,33 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
 LOGIN_URL = '/accounts/login/'
 LOGIN_REDIRECT_URL = '/dashboard/'
-LOGOUT_REDIRECT_URL = '/accounts/login/'
+LOGOUT_REDIRECT_URL = '/'
+
+# Email delivery: defaults to console locally; switches to SMTP automatically when EMAIL_HOST is set.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "").strip()
+EMAIL_PORT = env_int("EMAIL_PORT", 587, 1)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "").strip()
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "CareerCoach <noreply@careercoach.local>")
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+# Optional Google OAuth 2.0 (hidden cleanly when unset)
+GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
+
+# Optional Cloudflare Turnstile bot protection (inactive when unset)
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 
@@ -201,8 +255,46 @@ RECOMMENDATION_WEIGHTS = {
     "background":  0.15,
 }
 
-# Explicit opt-in until expert/student evaluation supports wider rollout.
-RECOMMENDATION_ENGINE = os.environ.get('RECOMMENDATION_ENGINE', 'legacy').strip()
+# Explainable v2 engine is the default; set RECOMMENDATION_ENGINE=legacy to roll back.
+RECOMMENDATION_ENGINE = os.environ.get('RECOMMENDATION_ENGINE', 'v2').strip()
 RECOMMENDATION_SEMANTIC_ENABLED = os.environ.get('RECOMMENDATION_SEMANTIC_ENABLED', 'false').lower() == 'true'
 RECOMMENDATION_SEMANTIC_THRESHOLD = 0.75  # Retrieval experiment, not calibrated confidence.
 RECOMMENDATION_MODEL_REVISION = os.environ.get('RECOMMENDATION_MODEL_REVISION', 'unrecorded')
+
+# Private resume storage backend: 'local' (default) or 's3' (Cloudflare R2 / AWS S3)
+RESUME_STORAGE_BACKEND = os.environ.get("RESUME_STORAGE_BACKEND", "local").strip().lower()
+RESUME_S3_BUCKET = os.environ.get("RESUME_S3_BUCKET", "").strip()
+RESUME_S3_ENDPOINT_URL = os.environ.get("RESUME_S3_ENDPOINT_URL", "").strip()
+RESUME_S3_REGION = os.environ.get("RESUME_S3_REGION", "auto").strip()
+RESUME_S3_ACCESS_KEY_ID = os.environ.get("RESUME_S3_ACCESS_KEY_ID", "").strip()
+RESUME_S3_SECRET_ACCESS_KEY = os.environ.get("RESUME_S3_SECRET_ACCESS_KEY", "").strip()
+RESUME_S3_PREFIX = os.environ.get("RESUME_S3_PREFIX", "resumes/").strip()
+
+# Enable WhiteNoise automatically when installed so production containers serve staticfiles cleanly.
+try:
+    import whitenoise  # noqa: F401
+except ImportError:
+    pass
+else:
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    if not DEBUG:
+        STORAGES = {
+            "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+            "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+        }
+
+# Optional Sentry error tracking with strict PII scrubbing
+_SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
+if _SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+
+        sentry_sdk.init(
+            dsn=_SENTRY_DSN,
+            integrations=[DjangoIntegration()],
+            send_default_pii=False,
+            traces_sample_rate=0.05,
+        )
+    except ImportError:
+        pass

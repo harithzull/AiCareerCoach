@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Explore Careers · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / EXPLORE{% endblock %}
+{% block page_title %}Explore careers{% endblock %}
+
+{% block extra_css %}
+.filter-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:22px; }
+.filter-bar input, .filter-bar select {
+  padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 10px;
+  background: #fff; color: var(--ink); font-size: 13.5px; font-family: inherit;
+}
+.explore-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+@media (max-width: 900px) { .explore-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .explore-grid { grid-template-columns: 1fr; } }
+.c-card {
+  background: #fff; border: 1px solid var(--line); border-radius: var(--r);
+  padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+}
+.c-card h3 { font-size: 16px; font-weight: 600; margin: 0 0 4px; text-transform: capitalize; }
+.c-meta { font-size: 12px; color: var(--muted); }
+.c-sum { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 8px 0 0; }
+.c-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
+{% endblock %}
+
+{% block content %}
+<form method="get" class="filter-bar">
+  <input type="search" name="q" value="{{ query }}" placeholder="Search title, skill, or keyword…" style="min-width:220px;flex:1" />
+  <select name="industry">
+    <option value="">All industries</option>
+    {% for ind in industries %}
+      <option value="{{ ind }}" {% if ind == industry %}selected{% endif %}>{{ ind }}</option>
+    {% endfor %}
+  </select>
+  {% if families %}
+  <select name="family">
+    <option value="">All career families</option>
+    {% for fam in families %}
+      <option value="{{ fam.slug }}" {% if fam.slug == family_slug %}selected{% endif %}>{{ fam.name }}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
+  <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px">
+    <input type="checkbox" name="saved" value="1" {% if saved_only %}checked{% endif %} /> Saved only
+  </label>
+  <button type="submit" class="a-btn a-btn-green" style="font-size:13px;padding:8px 16px">Filter</button>
+  {% if query or industry or family_slug or saved_only %}
+    <a href="{% url 'recommender:explore' %}" class="a-btn a-btn-ghost" style="font-size:13px;padding:8px 14px">Reset</a>
+  {% endif %}
+</form>
+
+<form method="get" action="{% url 'recommender:compare' %}" id="compare-form">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+    <span style="font-size:13px;color:var(--muted)">Showing {{ page.paginator.count }} career{{ page.paginator.count|pluralize }}</span>
+    <button type="submit" class="a-btn a-btn-ghost" style="font-size:12.5px;padding:7px 14px">Compare selected (up to 3)</button>
+  </div>
+
+  {% if page.object_list %}
+  <div class="explore-grid">
+    {% for career in page %}
+    <div class="c-card">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+          <h3><a href="{% url 'recommender:career_detail' career.pk %}" style="text-decoration:none">{{ career.title }}</a></h3>
+          <label title="Select to compare" style="font-size:11.5px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer">
+            <input type="checkbox" name="ids" value="{{ career.pk }}" /> Compare
+          </label>
+        </div>
+        <div class="c-meta">
+          {{ career.industry }}{% if career.enrichment.family %} · {{ career.enrichment.family.name }}{% endif %}
+        </div>
+        {% if career.summary %}
+          <p class="c-sum">{{ career.summary|truncatechars:140 }}</p>
+        {% endif %}
+      </div>
+      <div class="c-foot">
+        <a href="{% url 'recommender:career_detail' career.pk %}" class="sec-link">View fit &amp; details →</a>
+        {% if career.pk in saved_ids %}
+          <span style="font-size:11px;color:var(--moss);font-weight:600">Saved ★</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="a-panel">
+    <p style="margin:0;color:var(--muted)">No careers matched your filter. Try a broader search term or reset filters.</p>
+  </div>
+  {% endif %}
+</form>
+
+{% if page.paginator.num_pages > 1 %}
+<div style="display:flex;justify-content:center;gap:10px;margin-top:24px;align-items:center">
+  {% if page.has_previous %}
+    <a class="a-btn a-btn-ghost" style="font-size:13px;padding:7px 14px" href="?q={{ query|urlencode }}&industry={{ industry|urlencode }}&family={{ family_slug|urlencode }}{% if saved_only %}&saved=1{% endif %}&page={{ page.previous_page_number }}">← Previous</a>
+  {% endif %}
+  <span style="font-size:13px;color:var(--muted)">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}
+    <a class="a-btn a-btn-ghost" style="font-size:13px;padding:7px 14px" href="?q={{ query|urlencode }}&industry={{ industry|urlencode }}&family={{ family_slug|urlencode }}{% if saved_only %}&saved=1{% endif %}&page={{ page.next_page_number }}">Next →</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -7,6 +7,33 @@
 {% if analysis %}
 <h4>Analysis {{ analysis.revision }} · {{ analysis.extractor_version }}</h4>
 <p>Created {{ analysis.created_at }}.</p>
+<div class="a-panel" style="margin:16px 0">
+  <h5 style="margin-top:0">Career guidance integration</h5>
+  {% if is_active_resume %}
+    <p><strong>Active guidance resume.</strong> Confirmed and corrected items from this analysis{% if active_evidence %} ({{ active_evidence.skills|length }} skill{{ active_evidence.skills|length|pluralize }}){% endif %} are included in your Career Matches and Roadmaps.</p>
+    <form method="post" action="{% url 'resume:activate' document.pk %}" style="display:inline">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="deactivate">
+      <button type="submit" class="a-btn a-btn-ghost">Stop using in guidance</button>
+    </form>
+  {% elif not stale %}
+    <p>Activate this resume so your <strong>confirmed or corrected</strong> skills and background count in Career Matches and Roadmaps. Pending or rejected items are never used.</p>
+    <form method="post" action="{% url 'resume:activate' document.pk %}" style="display:inline">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="activate">
+      <button type="submit" class="a-btn a-btn-green">Use in career guidance</button>
+    </form>
+  {% endif %}
+  <form method="post" action="{% url 'resume:ai_consent' %}" style="margin-top:12px">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px">
+      <input type="checkbox" name="ai_resume_consent" value="1" {% if ai_resume_consent %}checked{% endif %} onchange="this.form.submit()">
+      <span>Allow Coach Chat and AI Roadmaps to read my confirmed resume summary (skills, roles, projects — never raw resume text).</span>
+    </label>
+    <noscript><button type="submit" class="a-btn a-btn-ghost" style="margin-top:6px">Save AI preference</button></noscript>
+  </form>
+</div>
 {% if stale %}<p role="status">The source has changed. This analysis is read-only.</p>{% endif %}
 {% for notice in analysis.notices %}<p role="status">{{ notice }}</p>{% endfor %}
 {% if analysis.sections %}

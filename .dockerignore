@@ -1,0 +1,16 @@
+.git/
+.github/
+.venv/
+venv/
+.cache/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+db.sqlite3
+db.sqlite3.*
+private_storage/
+staticfiles/
+reports/
+*.log
+server.err

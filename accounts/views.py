@@ -33,13 +33,20 @@ def _safe_next(request, default="dashboard:index"):
 @require_http_methods(["GET", "POST"])
 @rate_limited("register", "REGISTER_ATTEMPTS_PER_HOUR", 3600)
 def register(request):
+    from accounts.email_verification import send_verification_email
+    from accounts.turnstile import verify_turnstile
+
     if request.user.is_authenticated:
         return redirect("dashboard:index")
     if request.method == "POST":
         form = RegisterForm(request.POST)
-        if form.is_valid():
+        if not verify_turnstile(request):
+            form.add_error(None, "Verification check failed. Please try again.")
+        elif form.is_valid():
             user = form.save()
-            login(request, user)
+            UserProfile.objects.get_or_create(user=user)
+            send_verification_email(request, user)
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             messages.success(request, f"Account created. Welcome, {user.username}!")
             return redirect("dashboard:index")
     else:
@@ -65,4 +72,10 @@ def profile(request):
     return render(request, "accounts/profile.html", {
         "form": form,
         "next": request.GET.get("next", ""),
+        "resume_summary": _resume_summary(request.user),
     })
+
+
+def _resume_summary(user):
+    from resume.services.evidence import resume_status_summary
+    return resume_status_summary(user)

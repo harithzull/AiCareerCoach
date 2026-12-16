@@ -1,0 +1,96 @@
+{% extends "public/base_public.html" %}
+{% block title %}CareerCoach — Honest, Evidence-First Career Guidance{% endblock %}
+
+{% block extra_css %}
+.hero {
+  background: linear-gradient(135deg, var(--moss-deep) 0%, var(--moss) 100%);
+  color: #fff; border-radius: 20px; padding: 52px 44px; margin-bottom: 42px;
+  box-shadow: var(--shadow);
+}
+@media (max-width: 700px) { .hero { padding: 34px 24px; } }
+.hero h1 { font-size: clamp(28px, 4.4vw, 44px); line-height: 1.12; margin: 10px 0 16px; max-width: 20ch; letter-spacing: -.02em; }
+.hero p { font-size: 16px; color: #d6e4dc; max-width: 58ch; line-height: 1.6; margin: 0 0 26px; }
+.hero-tag { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #f0d08a; }
+.hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.hero-btn-gold { background: var(--gold); color: #fff; padding: 12px 22px; border-radius: 10px; font-weight: 700; text-decoration: none; font-size: 15px; }
+.hero-btn-gold:hover { opacity: .92; color: #fff; }
+.hero-btn-outline { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.32); padding: 12px 20px; border-radius: 10px; font-weight: 600; text-decoration: none; font-size: 15px; }
+.hero-btn-outline:hover { background: rgba(255,255,255,.24); color: #fff; }
+
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 42px; }
+@media (max-width: 820px) { .grid-3 { grid-template-columns: 1fr; } }
+.f-box { background: #fff; border: 1px solid var(--line); border-radius: var(--r); padding: 24px; }
+.f-box h3 { font-size: 17px; margin: 0 0 8px; color: var(--moss-deep); }
+.f-box p { font-size: 13.5px; color: var(--muted); line-height: 1.6; margin: 0; }
+.stage-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 36px; }
+.stage-chip { padding: 7px 14px; border-radius: 99px; background: #fff; border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--moss-deep); }
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-tag">Built for Students · Fresh Grads · Career Changers</div>
+  <h1>Map your skills, explore real roles, and build a plan you can trust.</h1>
+  <p>
+    CareerCoach combines a balanced RIASEC interest assessment, evidence-backed PDF/DOCX resume intelligence,
+    explainable career matching, live job description tailoring, mock interview rubrics, and living learning roadmaps —
+    with zero black-box guesses and full control over your data.
+  </p>
+  <div class="hero-actions">
+    {% if user.is_authenticated %}
+      <a href="{% url 'dashboard:index' %}" class="hero-btn-gold">Open your Dashboard →</a>
+    {% else %}
+      <a href="{% url 'accounts:register' %}" class="hero-btn-gold">Create free account →</a>
+    {% endif %}
+    <a href="{% url 'demo' %}" class="hero-btn-outline">Explore sample report</a>
+  </div>
+</section>
+
+<div class="stage-bar">
+  <span class="stage-chip">Students choosing a specialization</span>
+  <span class="stage-chip">Fresh grads preparing for first interviews</span>
+  <span class="stage-chip">Career changers leveraging transferable skills</span>
+  <span class="stage-chip">Mid-career professionals upskilling</span>
+</div>
+
+<div class="sec-head">
+  <div><span class="eyebrow">One connected workflow</span><h2>Everything you need from exploration to interview</h2></div>
+</div>
+<div class="grid-3">
+  <div class="f-box">
+    <h3>1. Balanced RIASEC 2.0 Assessment</h3>
+    <p>Choose an 18-item quick check or 36-item deep profile. Save &amp; resume anytime, keep full retake history, and rate your current skills.</p>
+  </div>
+  <div class="f-box">
+    <h3>2. Private Resume Intelligence</h3>
+    <p>Upload a PDF or DOCX resume (English or Bahasa Melayu). Every extracted skill and role cites its exact text span for you to confirm, correct, or reject.</p>
+  </div>
+  <div class="f-box">
+    <h3>3. Explainable Career Matches</h3>
+    <p>See exactly why roles match your interests, skills, and background — plus career-changer mode that lets you exclude an older degree from match weights.</p>
+  </div>
+  <div class="f-box">
+    <h3>4. Job Description Matcher</h3>
+    <p>Paste any live job posting to check catalog skill overlap, spot missing required keywords, and get anti-fabrication bullet suggestions anchored to your real experience.</p>
+  </div>
+  <div class="f-box">
+    <h3>5. AI Mock Interview Coach</h3>
+    <p>Practice behavioral (STAR) and technical questions tailored to your target role or JD, graded on Clarity, Relevance, Depth, and Impact.</p>
+  </div>
+  <div class="f-box">
+    <h3>6. Living Roadmaps &amp; PDF Report</h3>
+    <p>Follow paced step-by-step plans with proof-of-work links, archive revisions as you grow, chat with your Coach, and export a formatted Career Plan PDF.</p>
+  </div>
+</div>
+
+<section class="a-panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;border-left:4px solid var(--moss)">
+  <div style="max-width:62ch">
+    <span class="eyebrow">Privacy &amp; honesty by design</span>
+    <h2 style="font-size:20px;margin:0 0 8px">No fake percentages. No silent resume sharing.</h2>
+    <p style="font-size:14px;color:var(--muted);margin:0;line-height:1.6">
+      CareerCoach never presents ranking points as guaranteed hiring probabilities, never shares raw resume text with external AI models without explicit opt-in,
+      and lets you export or permanently delete your account and files at any time.
+    </p>
+  </div>
+  <a href="{% url 'ai_disclosure' %}" class="a-btn a-btn-ghost">Read transparency guide →</a>
+</section>
+{% endblock %}

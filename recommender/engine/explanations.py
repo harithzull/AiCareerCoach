@@ -7,11 +7,16 @@ def explain(components, interests, skills):
     else:
         unavailable.append('Usable interest alignment evidence')
     if skills['matched_skills']:
+        resume_matched = [r['name'] for r in skills['matched_skills'] if 'resume_confirmed' in r.get('sources', ())]
         supporting.append('Reported canonical skills: ' + ', '.join(r['name'] for r in skills['matched_skills']) + '.')
+        if resume_matched:
+            supporting.append('Confirmed via active resume: ' + ', '.join(resume_matched) + '.')
     if not skills['available']:
         unavailable.append('Skill coverage evidence (no reports or no catalog relations)')
     if components['background']['available']:
         supporting.append('Education industry proxy: ' + ('aligned.' if components['background']['education_aligned'] else 'different field.'))
+    elif components['background'].get('method') == 'career_changer_degree_excluded':
+        supporting.append('Past field of study excluded by profile preference; weights re-normalized across interests and skills.')
     else:
         unavailable.append('Comparable education industry context')
     unavailable.append('Verified comparable skill proficiency and career-specific experience requirements')

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Career Assessment – Skills (Step 3 of 3) – CareerCoach{% endblock %}
-{% block page_crumb %}FYP / ASSESSMENT{% endblock %}
+{% block page_crumb %}CAREERCOACH / ASSESSMENT{% endblock %}
 {% block page_title %}Career Assessment{% endblock %}
 
 {% block extra_css %}
@@ -76,6 +76,26 @@
 
 <form method="post" novalidate id="skills-form">
   {% csrf_token %}
+
+  {% if resume_evidence and resume_evidence.skills %}
+  <div class="a-panel mb-4" style="background:#f0f7f3;border-color:#9fceb0">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+      <strong style="font-size:14px;color:var(--moss-deep)">Confirmed from your active resume ({{ resume_evidence.skills|length }})</strong>
+      <a href="{% url 'resume:analysis_index' resume_evidence.document_id %}" style="font-size:12.5px;color:var(--moss);font-weight:600">Review resume skills</a>
+    </div>
+    <p style="font-size:12.5px;color:var(--muted);margin:0 0 10px">
+      These skills are already included automatically in Career Matches. You can also rate any of them below if you want to record self-rated confidence.
+    </p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      {% for rs in resume_evidence.skills|slice:":24" %}
+        <span style="font-size:12px;padding:4px 10px;border-radius:99px;background:#fff;border:1px solid #9fceb0;color:var(--moss-deep);font-weight:500">{{ rs.name }}</span>
+      {% endfor %}
+      {% if resume_evidence.skills|length > 24 %}
+        <span style="font-size:12px;padding:4px 10px;border-radius:99px;background:var(--paper-2);color:var(--muted)">+{{ resume_evidence.skills|length|add:"-24" }} more</span>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
 
   {# ── Suggested skill pills ── #}
   <div class="a-panel mb-4" style="padding:0;overflow:hidden">

@@ -318,3 +318,6 @@ Analysis uses the local Phase 2A catalog. On a fresh local database, run
 Run `python manage.py test resume.test_intelligence` for the feature tests and
 `python scripts/evaluate_resume_intelligence.py` for the isolated 30-resume
 evaluation. See [the Phase 3B guide](docs/phase3b-resume-intelligence.md).
+
+The [100-resume benchmark guide](docs/resume-benchmark-v1.md) covers the
+offline development and holdout evaluation, PDF/DOCX variants, and reports.

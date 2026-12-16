@@ -1,0 +1,11 @@
+# Lean production web runtime (Recommender v2.1 runs zero-ML by default — ~250 MB image vs ~2.5 GB with PyTorch)
+Django==6.0.10
+groq==0.37.1
+python-dotenv==1.2.4
+pypdf==7.0.0
+defusedxml==0.7.1
+gunicorn==23.0.0
+whitenoise==6.9.0
+psycopg[binary]==3.2.6
+boto3==1.37.0
+sentry-sdk==2.22.0

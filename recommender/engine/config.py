@@ -13,13 +13,14 @@ class Configuration:
     semantic_threshold: float
     model_revision: str
     max_reported_skills: int = 30
+    max_resume_skills: int = 50
 
     def as_dict(self):
         return asdict(self)
 
 
 def configuration():
-    engine = getattr(settings, 'RECOMMENDATION_ENGINE', 'legacy')
+    engine = getattr(settings, 'RECOMMENDATION_ENGINE', 'v2')
     if engine not in ('legacy', 'v2'):
         raise ValueError('Unknown recommendation engine')
     weights = dict(settings.RECOMMENDATION_WEIGHTS)
@@ -31,6 +32,6 @@ def configuration():
     threshold = getattr(settings, 'RECOMMENDATION_SEMANTIC_THRESHOLD', .75)
     if isinstance(threshold, bool) or not isinstance(threshold, (float, int)) or not isfinite(threshold) or not 0 <= threshold <= 1:
         raise ValueError('Invalid semantic threshold')
-    return Configuration('careercoach-explainable-v2.0' if engine == 'v2' else 'careercoach-legacy-v1',
+    return Configuration('careercoach-explainable-v2.1' if engine == 'v2' else 'careercoach-legacy-v1',
                          weights, bool(getattr(settings, 'RECOMMENDATION_SEMANTIC_ENABLED', False)),
                          threshold, str(getattr(settings, 'RECOMMENDATION_MODEL_REVISION', 'unrecorded')))

@@ -37,7 +37,7 @@ def _user_skill_texts(response: UserResponse) -> list[str]:
 def get_recommendations(user: User, top_n: int = 5) -> list[dict]:
     from recommender.engine.config import configuration
     config = configuration()
-    if config.version == 'careercoach-explainable-v2.0':
+    if config.version.startswith('careercoach-explainable-v2'):
         from recommender.engine.pipeline import recommend
         return recommend(user, top_n)
     return legacy_recommendations(user, top_n)

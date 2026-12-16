@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ match.job_title }} · Job Matcher · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / JOB MATCHER / REPORT{% endblock %}
+{% block page_title %}{{ match.job_title }}{% endblock %}
+
+{% block extra_css %}
+.jm-hero {
+  background: linear-gradient(135deg, var(--moss-deep), var(--moss));
+  color: #fff; border-radius: var(--r); padding: 22px 26px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+  margin-bottom: 22px;
+}
+.skill-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.skill-tag { font-size: 12px; padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--paper-2); }
+.skill-tag.ok { background: #e8f2ec; color: var(--moss-deep); border-color: #9fceb0; font-weight: 500; }
+.skill-tag.req { background: #fdf0ed; color: var(--clay); border-color: #e8c0b4; font-weight: 600; }
+.skill-tag.opt { background: #fdf4e3; color: #7a5a1a; border-color: #e8c87a; }
+.bullet-card {
+  padding: 13px 16px; border-radius: 10px; background: var(--paper); border-left: 3px solid var(--moss); margin-bottom: 10px;
+}
+{% endblock %}
+
+{% block content %}
+<div class="jm-hero">
+  <div>
+    <div style="font-family:var(--mono);font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#a9c6b8">
+      {% if match.company_name %}{{ match.company_name }} · {% endif %}{{ match.get_tailoring_source_display }}
+    </div>
+    <h2 style="margin:4px 0 4px;font-size:22px">{{ match.job_title }}</h2>
+    <div style="font-size:12.5px;color:#cde0d6">
+      {{ match.matched_skills|length }} of {{ match.extracted_skills|length }} extracted catalog skills matched
+      {% if match.resume_document %} · Resume: {{ match.resume_document.original_filename }}{% endif %}
+    </div>
+  </div>
+  <div style="text-align:right">
+    <div style="font-size:38px;font-weight:700;line-height:1">{{ match.match_score|floatformat:0 }}<small style="font-size:16px;opacity:.75">%</small></div>
+    <div style="font-size:11.5px;color:#a9c6b8">catalog skill overlap · not a hiring probability</div>
+  </div>
+</div>
+
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px">
+  <a href="/interviews/new/?job_match={{ match.pk }}" class="a-btn a-btn-green" style="font-size:13px;padding:8px 15px">Practice Mock Interview for this JD →</a>
+  <a href="/chat/?prompt={{ 'Help me tailor my application for '|add:match.job_title|urlencode }}" class="a-btn a-btn-ghost" style="font-size:13px;padding:8px 14px">Ask Coach about this role</a>
+  <a href="{% url 'jobmatch:index' %}" class="a-btn a-btn-ghost" style="font-size:13px;padding:8px 14px">← All job matches</a>
+</div>
+
+<div class="a-panel">
+  <h3 style="margin-top:0;font-size:17px">Skill overlap breakdown</h3>
+  <h4 style="font-size:13px;color:var(--moss-deep);margin:10px 0 8px">Matched skills ({{ match.matched_skills|length }})</h4>
+  {% if match.matched_skills %}
+  <div class="skill-tags" style="margin-bottom:16px">
+    {% for s in match.matched_skills %}
+      <span class="skill-tag ok" title="{{ s.excerpt }}">
+        {{ s.name }}{% if 'resume_confirmed' in s.sources %} · Resume{% endif %}{% if 'self_report' in s.sources %} · Self-rated{% endif %}
+      </span>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="small text-muted">No extracted catalog skills matched yet.</p>
+  {% endif %}
+
+  {% if required_missing %}
+  <h4 style="font-size:13px;color:var(--clay);margin:14px 0 8px">Missing required JD keywords ({{ required_missing|length }})</h4>
+  <div class="skill-tags" style="margin-bottom:14px">
+    {% for s in required_missing %}
+      <span class="skill-tag req" title="{{ s.excerpt }}">{{ s.name }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if other_missing %}
+  <h4 style="font-size:13px;color:#7a5a1a;margin:14px 0 8px">Other mentioned / preferred keywords ({{ other_missing|length }})</h4>
+  <div class="skill-tags">
+    {% for s in other_missing %}
+      <span class="skill-tag opt" title="{{ s.excerpt }}">{{ s.name }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% if match.tailoring_advice %}
+<div class="a-panel">
+  <h3 style="margin-top:0;font-size:17px">Grounded resume tailoring suggestions</h3>
+  {% if match.tailoring_advice.summary %}
+    <p style="font-size:14px;line-height:1.6">{{ match.tailoring_advice.summary }}</p>
+  {% endif %}
+
+  {% if match.tailoring_advice.bullet_suggestions %}
+    <h4 style="font-size:13.5px;margin:14px 0 8px">Bullet framing anchored to your background</h4>
+    {% for b in match.tailoring_advice.bullet_suggestions %}
+    <div class="bullet-card">
+      <div style="font-size:12px;font-weight:700;color:var(--moss-deep);margin-bottom:3px">{{ b.anchor }}</div>
+      <div style="font-size:13.5px;line-height:1.55">{{ b.suggestion }}</div>
+    </div>
+    {% endfor %}
+  {% endif %}
+
+  {% if match.tailoring_advice.gap_actions %}
+    <h4 style="font-size:13.5px;margin:14px 0 8px">How to address gaps honestly</h4>
+    <ul style="margin:0 0 12px;padding-left:20px;font-size:13.5px;line-height:1.6">
+      {% for g in match.tailoring_advice.gap_actions %}<li>{{ g }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if match.tailoring_advice.grounding_note %}
+    <div class="small text-muted">{{ match.tailoring_advice.grounding_note }}</div>
+  {% endif %}
+</div>
+{% endif %}
+
+<details class="a-panel">
+  <summary style="cursor:pointer;font-weight:600;font-size:14px">Extracted JD evidence excerpts ({{ match.extracted_skills|length }})</summary>
+  <ul style="margin:12px 0 0;padding-left:18px;font-size:13px;color:var(--muted)">
+    {% for item in match.extracted_skills %}
+      <li style="margin-bottom:6px"><strong>{{ item.name }}</strong> ({{ item.requirement_kind }}): "{{ item.excerpt }}"</li>
+    {% empty %}
+      <li>No catalog skills matched in the pasted text.</li>
+    {% endfor %}
+  </ul>
+</details>
+{% endblock %}

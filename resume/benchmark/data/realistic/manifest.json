@@ -1,0 +1,56 @@
+{
+  "version": "resume-realistic-documents-v1",
+  "pdf_authoring": "Chromium print of locally authored HTML",
+  "browser_product_version": "157.0.8103.79",
+  "docx_authoring": "Styled OOXML authored locally",
+  "cases": {
+    "RLDV1-01": {
+      "source": "e705d4350edd8dc54d0df8f23914ef2f57a25ae0f6e4e568fd3e83ff89a69c7c",
+      "ground_truth": "11cd670f3c858fbdc84fe3a27c99ce603bf8f49b189e5b044b5f44af42f291fe",
+      "pdf": "e9d10efff1f9c96299c9a99b0060123ba97de819f3dd2b37fffbf2fe1e23446e",
+      "docx": "88a3bca218c9436ecf3d9e5b30af3126f25f0ad4e6c136e8f89871bb3aff60b9"
+    },
+    "RLDV1-02": {
+      "source": "749c3e4ed39c45b29637272a1d9c4296f9c01cd22c12945ea7149397a90b2c07",
+      "ground_truth": "8fcb7711752b8b0f1363ba0e030002ed0492800457e74090808e24f1e8538c85",
+      "pdf": "d3941fe66217211636fcb04ba12428668439b783082826a51fa227396b7f1b4e",
+      "docx": "b33b5902d1a764b72bb1a037626e5f9fe7c64bb893d0f127cb4c0b496a44ddd5"
+    },
+    "RLDV1-03": {
+      "source": "dd190aa4c0d733ccacbcd08dfca0062d37841b02d54c2189fe0530fa833fe9e3",
+      "ground_truth": "834a7cac01fe46f666c3aec2eafd27d5477f65e42f5bb6e7e0edfbbffd46e68f",
+      "pdf": "e3449542e712418f91e3366a4b58c5c9993f6232c6f1a97afbbc83ee0a9b3b46",
+      "docx": "efcc298f8ea832d8d4cd84a828c4c3e6898ec8a03dae0c0a4234e64b27801a02"
+    },
+    "RLDV1-04": {
+      "source": "cf31fa4aa30a2694d50d5b57de5921eb570dd8030bf6e8f943592ec79e9c1547",
+      "ground_truth": "42ae4406d31a715715c1e4fd5fa5b2590d5052cb040313e058011ae710640ad4",
+      "pdf": "2108e95777054bf8b08de3c90e29dcb8752dd1778b42b5d6db9c7a2b1ef568f1",
+      "docx": "bd4f2353fb0c6b6a5309a52fb3670ff041bbd37f49611cf07d1a4cb2b3768049"
+    },
+    "RLDV1-05": {
+      "source": "0e7839e452ace2f35ae81d91c6430773369f54f3c4cef3d4e9f5507105a0a7f8",
+      "ground_truth": "89724206c86dcec44808354afab1c6dabb0f4dca317806aa8fb4e067513fee90",
+      "pdf": "041f0cd62ea5abfd248b02b97a94ceddcdf950ab726ca57b0f58800cfc8a5246",
+      "docx": "089f23154d606c5b4fce285d892e29cfeb054c973747ab5844dc247b071c139e"
+    },
+    "RLDV1-06": {
+      "source": "18ed974b911c58a110709ee389ce675faec263310a05c528b19626d00b684e73",
+      "ground_truth": "0859e51c2ccd3b05b7b26c5e4218cba6d8f8aaaff9fe2516e196f5b89c37eb4b",
+      "pdf": "b6b752fb1185201b0b242cb40ee38987cefd87eed5969d054f98fd481b183101",
+      "docx": "a916d6135d379651fc800b77b6d63e2e22de64a00ade413834b97184a83d7212"
+    },
+    "RLDV1-07": {
+      "source": "85a1bcf76300e3995314ae3d09c9db55a9fb81b5ec5e2b63eb6870d5f31578c9",
+      "ground_truth": "0c158649afc306f35c04972aa3596ef726238bd25648c00cc6048fbfcba164ed",
+      "pdf": "08219675f0cdc976447f0a24e23dbc614dce1de69788a166ba240171e7fef8df",
+      "docx": "502c144e056baaa4fc014bedd2b07cf91eec48a9c4f52140811ebfd13bf2675d"
+    },
+    "RLDV1-08": {
+      "source": "37cd3b7e39d194def554f58eec03b830346c17b3c991428aa5a9e350db152964",
+      "ground_truth": "8d1a6e921fbbfe25cfd6dc9f7e3539eea8c309eeadb715eaaf5a0ec4fbd539cd",
+      "pdf": "0fb280f504be33cdb239212aec980876b13debe41fbd8e62401372e9c82bd5b7",
+      "docx": "1e0414f6fe0685577ebcdb4833a58f6bb9b0b8162eaeecafe2ec8e756dd52576"
+    }
+  }
+}

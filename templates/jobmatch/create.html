@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}New Job Match · CareerCoach{% endblock %}
+{% block page_crumb %}CAREERCOACH / JOB MATCHER / NEW{% endblock %}
+{% block page_title %}Analyze a job posting{% endblock %}
+
+{% block content %}
+<div style="max-width:760px">
+  <p style="color:var(--muted);font-size:14px;margin-bottom:22px">
+    We extract catalog skills locally from the job posting and compare them against your confirmed resume skills and self-rated assessment skills.
+  </p>
+
+  <div class="a-panel">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="a-alert err">{{ form.non_field_errors|join:" " }}</div>
+      {% endif %}
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div>
+          <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:6px" for="{{ form.job_title.id_for_label }}">{{ form.job_title.label }}</label>
+          {{ form.job_title }}
+          {% for e in form.job_title.errors %}<div style="font-size:12px;color:var(--clay);margin-top:4px">{{ e }}</div>{% endfor %}
+        </div>
+        <div>
+          <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:6px" for="{{ form.company_name.id_for_label }}">{{ form.company_name.label }}</label>
+          {{ form.company_name }}
+          {% for e in form.company_name.errors %}<div style="font-size:12px;color:var(--clay);margin-top:4px">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:6px" for="{{ form.resume_document.id_for_label }}">{{ form.resume_document.label }}</label>
+        {{ form.resume_document }}
+        <div class="small text-muted mt-1">Only confirmed or corrected items from an analyzed resume are used.</div>
+      </div>
+
+      <div class="mb-3">
+        <label class="fw-semibold" style="display:block;font-size:13px;margin-bottom:6px" for="{{ form.job_description.id_for_label }}">{{ form.job_description.label }}</label>
+        {{ form.job_description }}
+        {% for e in form.job_description.errors %}<div style="font-size:12px;color:var(--clay);margin-top:4px">{{ e }}</div>{% endfor %}
+      </div>
+
+      <div class="mb-4" style="padding:12px 14px;border-radius:10px;background:var(--paper);border:1px solid var(--line)">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+          {{ form.use_ai_tailoring }}
+          <span>
+            <strong style="font-size:13.5px;display:block">{{ form.use_ai_tailoring.label }}</strong>
+            <span class="small text-muted">{{ form.use_ai_tailoring.help_text }}</span>
+          </span>
+        </label>
+      </div>
+
+      <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap">
+        <a href="{% url 'jobmatch:index' %}" class="a-btn a-btn-ghost">← Back to Job Matcher</a>
+        <button type="submit" class="a-btn a-btn-green">Analyze skill fit &amp; tailoring</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
